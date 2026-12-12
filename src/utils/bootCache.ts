@@ -6,8 +6,13 @@ const MAX_CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_VITALS_PER_MEMBER = 10;
 const MAX_MEDS_PER_MEMBER = 15;
 
+export function getCurrentAppVersion(): string {
+  return typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
+}
+
 export interface BootCacheSnapshot {
   version: number;
+  appVersion?: string;
   cachedAt: number;
   tokenSig: string;
   user: User;
@@ -17,6 +22,15 @@ export interface BootCacheSnapshot {
   latestVitalsByMember: Record<string, Reading[]>;
   activeMedsByMember: Record<string, Medicine[]>;
   unreadAlertsCount: number;
+}
+
+/**
+ * Returns true when the cached boot snapshot was written by an older deployed build.
+ * Callers keep the user signed in and hydrated while triggering an immediate background API refresh.
+ */
+export function isBootCacheVersionStale(snapshot: BootCacheSnapshot | null): boolean {
+  if (!snapshot) return false;
+  return snapshot.appVersion !== getCurrentAppVersion();
 }
 
 function getTokenSignature(token: string | null | undefined): string {
@@ -132,6 +146,7 @@ export function readBootCache(token: string | null | undefined): BootCacheSnapsh
 
     return {
       version: CACHE_VERSION,
+      appVersion: typeof parsed.appVersion === 'string' ? parsed.appVersion : undefined,
       cachedAt: parsed.cachedAt,
       tokenSig: parsed.tokenSig,
       user: parsed.user,
@@ -191,6 +206,7 @@ export function writeBootCache(token: string | null | undefined, patch: BootCach
 
     const snapshot: BootCacheSnapshot = {
       version: CACHE_VERSION,
+      appVersion: getCurrentAppVersion(),
       cachedAt: Date.now(),
       tokenSig: sig,
       user: nextUser,

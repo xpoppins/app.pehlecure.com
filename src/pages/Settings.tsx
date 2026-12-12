@@ -57,6 +57,7 @@ import {
   WeightUnit,
 } from '../context/PreferencesContext';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { forceCheckAndApplyUpdate, getAppVersion } from '../utils/pwaUpdater';
 import {
   createOrder,
   getPaymentStatus,
@@ -395,6 +396,23 @@ export const Settings: React.FC = () => {
       return;
     }
     showToast('Android APK — Coming Soon');
+  };
+
+  const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'updating' | 'up-to-date'>('idle');
+  const appVersion = getAppVersion();
+
+  const handleCheckForUpdate = async () => {
+    if (updateStatus === 'checking' || updateStatus === 'updating') return;
+    setUpdateStatus('checking');
+    const result = await forceCheckAndApplyUpdate();
+    if (result === 'updated') {
+      setUpdateStatus('updating');
+      return;
+    }
+    setUpdateStatus('up-to-date');
+    window.setTimeout(() => {
+      setUpdateStatus((prev) => (prev === 'up-to-date' ? 'idle' : prev));
+    }, 5000);
   };
 
   const handleClearLocalCache = () => {
@@ -1267,17 +1285,49 @@ export const Settings: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-900/[0.06] dark:border-[#1F1F1F] text-xs">
-                    <span className="font-semibold text-[#64748B] dark:text-[#A1A1AA] tabular-nums">
-                      App Version v1.0.0
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleClearLocalCache}
-                      className="font-bold text-[#0D9488] dark:text-teal-400 hover:underline cursor-pointer"
-                    >
-                      Clear Local Cache
-                    </button>
+                  <div className="pt-3 border-t border-slate-900/[0.06] dark:border-[#1F1F1F] space-y-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]">
+                          App Version
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold text-[#64748B] dark:text-[#A1A1AA] tabular-nums">
+                          v{appVersion}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCheckForUpdate}
+                        disabled={updateStatus === 'checking' || updateStatus === 'updating'}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F2F2F7] dark:bg-[#141416] border border-slate-900/[0.08] dark:border-[#242428] hover:border-[#0D9488] text-[#0D9488] dark:text-teal-400 font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            updateStatus === 'checking' || updateStatus === 'updating'
+                              ? 'animate-spin'
+                              : ''
+                          }`}
+                        />
+                        <span>
+                          {updateStatus === 'checking'
+                            ? 'Checking...'
+                            : updateStatus === 'updating'
+                            ? 'Updating app...'
+                            : updateStatus === 'up-to-date'
+                            ? "You're on the latest version ✓"
+                            : 'Check for Update'}
+                        </span>
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={handleClearLocalCache}
+                        className="font-semibold text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0D9488] dark:hover:text-teal-400 hover:underline cursor-pointer"
+                      >
+                        Clear Local Cache
+                      </button>
+                    </div>
                   </div>
                 </section>
               )}

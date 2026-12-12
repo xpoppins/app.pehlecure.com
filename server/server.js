@@ -39,10 +39,38 @@ app.use('/api/reports', require('./routes/reportRoutes'));
 // Unknown /api routes return JSON, not the website
 app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found' }));
 
-// Serve frontend static files
+// Serve frontend static files with explicit PWA cache headers
 const distPath = path.join(__dirname, '..', 'dist');
-app.use(express.static(distPath));
+app.use(
+  express.static(distPath, {
+    setHeaders: (res, filePath) => {
+      const relPath = '/' + path.relative(distPath, filePath).replace(/\\/g, '/');
+
+      // Critical PWA control files must never be served stale from HTTP/CDN caches
+      if (
+        relPath === '/sw.js' ||
+        relPath === '/registerSW.js' ||
+        relPath === '/manifest.json' ||
+        relPath === '/index.html' ||
+        /^\/workbox-[^/]+\.js$/.test(relPath)
+      ) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+      } else if (relPath.startsWith('/assets/')) {
+        // Content-hashed Vite build artifacts are safe to cache immutably for 1 year
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (relPath.startsWith('/icons/')) {
+        // App icons revalidate hourly so branding updates propagate promptly
+        res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
+      }
+    },
+  })
+);
 app.get('*', (req, res) => {
+  res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   res.sendFile(path.join(distPath, 'index.html'));
 });
 

@@ -5,18 +5,35 @@ import {defineConfig} from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const appVersion = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+
   return {
-    plugins: [react(), tailwindcss(),
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
+    plugins: [
+      react(),
+      tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        manifest: false, // you already have public/manifest.json
+        manifest: false, // Using public/manifest.json directly
         workbox: {
-          clientsClaim: true,
           skipWaiting: true,
+          clientsClaim: true,
           cleanupOutdatedCaches: true,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api/, /^\/\.well-known/], // never cache API calls
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          navigateFallbackDenylist: [/^\/api/, /^\/\.well-known/],
+          runtimeCaching: [
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/.well-known/'),
+              handler: 'NetworkOnly',
+            },
+          ],
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         },
       }),
