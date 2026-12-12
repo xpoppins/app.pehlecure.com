@@ -18,7 +18,6 @@ export const NumberPad: React.FC<NumberPadProps> = ({
   const { language } = usePreferences();
 
   const handlePress = (val: string) => {
-    // Gentle vibration if supported on phone
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(10);
@@ -46,25 +45,24 @@ export const NumberPad: React.FC<NumberPadProps> = ({
 
   return (
     <div className="w-full max-w-sm mx-auto select-none mt-2" aria-label="Large Touch Keypad">
-      <div className="grid grid-cols-3 gap-3 md:gap-3.5">
+      <div className="grid grid-cols-3 gap-2.5 md:gap-3">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
           <button
             key={num}
             type="button"
             onClick={() => handlePress(num.toString())}
-            className="h-[68px] md:h-[72px] rounded-[20px] bg-white dark:bg-[#17263A] border border-[#0F5C5C]/20 dark:border-white/10 shadow-sm text-3xl font-black text-[#1F2933] dark:text-white flex items-center justify-center transition-transform active:scale-95 active:bg-[#E7F3F3] dark:active:bg-[#12B5A6]/20 focus-visible:outline-4 focus-visible:outline-[#0F5C5C] cursor-pointer"
+            className="h-[64px] md:h-[68px] rounded-[18px] bg-white dark:bg-[#0D0D0D] border border-slate-900/[0.08] dark:border-[#222224] shadow-2xs text-2xl sm:text-3xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC] tabular-nums flex items-center justify-center transition-all active:scale-95 active:bg-[#E6F7F5] dark:active:bg-[#0D9488]/20 focus-visible:outline-2 focus-visible:outline-[#0D9488] cursor-pointer"
             aria-label={`Digit ${num}`}
           >
             {num}
           </button>
         ))}
 
-        {/* Bottom row: Decimal or Clear, 0, Backspace */}
         {allowDecimal ? (
           <button
             type="button"
             onClick={() => handlePress('.')}
-            className="h-[68px] md:h-[72px] rounded-[20px] bg-white dark:bg-[#17263A] border border-[#0F5C5C]/20 dark:border-white/10 shadow-sm text-3xl font-black text-[#1F2933] dark:text-white flex items-center justify-center transition-transform active:scale-95 active:bg-[#E7F3F3] dark:active:bg-[#12B5A6]/20 focus-visible:outline-4 focus-visible:outline-[#0F5C5C] cursor-pointer"
+            className="h-[64px] md:h-[68px] rounded-[18px] bg-white dark:bg-[#0D0D0D] border border-slate-900/[0.08] dark:border-[#222224] shadow-2xs text-3xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC] flex items-center justify-center transition-all active:scale-95 active:bg-[#E6F7F5] dark:active:bg-[#0D9488]/20 focus-visible:outline-2 focus-visible:outline-[#0D9488] cursor-pointer"
             aria-label="Decimal point"
           >
             •
@@ -73,7 +71,7 @@ export const NumberPad: React.FC<NumberPadProps> = ({
           <button
             type="button"
             onClick={handleClear}
-            className="h-[68px] md:h-[72px] rounded-[20px] bg-[#FFF2F0] dark:bg-[#D64545]/20 border border-[#FF7A59]/30 dark:border-[#D64545]/30 text-base font-bold text-[#D64545] dark:text-[#FF8080] flex items-center justify-center transition-transform active:scale-95 active:bg-[#FEEEEE] dark:active:bg-[#D64545]/30 focus-visible:outline-4 focus-visible:outline-[#0F5C5C] cursor-pointer"
+            className="h-[64px] md:h-[68px] rounded-[18px] bg-[#FEE2E2]/80 dark:bg-[#EF4444]/15 border border-[#EF4444]/25 text-sm font-bold text-[#B91C1C] dark:text-[#FCA5A5] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
             aria-label="Clear entry"
           >
             {language === 'hi' ? 'साफ़' : 'Clear'}
@@ -83,7 +81,7 @@ export const NumberPad: React.FC<NumberPadProps> = ({
         <button
           type="button"
           onClick={() => handlePress('0')}
-          className="h-[68px] md:h-[72px] rounded-[20px] bg-white dark:bg-[#17263A] border border-[#0F5C5C]/20 dark:border-white/10 shadow-sm text-3xl font-black text-[#1F2933] dark:text-white flex items-center justify-center transition-transform active:scale-95 active:bg-[#E7F3F3] dark:active:bg-[#12B5A6]/20 focus-visible:outline-4 focus-visible:outline-[#0F5C5C] cursor-pointer"
+          className="h-[64px] md:h-[68px] rounded-[18px] bg-white dark:bg-[#0D0D0D] border border-slate-900/[0.08] dark:border-[#222224] shadow-2xs text-2xl sm:text-3xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC] tabular-nums flex items-center justify-center transition-all active:scale-95 active:bg-[#E6F7F5] dark:active:bg-[#0D9488]/20 focus-visible:outline-2 focus-visible:outline-[#0D9488] cursor-pointer"
           aria-label="Digit 0"
         >
           0
@@ -92,19 +90,19 @@ export const NumberPad: React.FC<NumberPadProps> = ({
         <button
           type="button"
           onClick={handleBackspace}
-          className="h-[68px] md:h-[72px] rounded-[20px] bg-[#F4F6F8] dark:bg-[#17263A] border border-[#0F5C5C]/20 dark:border-white/10 shadow-sm text-[#1F2933] dark:text-white flex items-center justify-center transition-transform active:scale-95 active:bg-[#E7F3F3] dark:active:bg-[#12B5A6]/20 focus-visible:outline-4 focus-visible:outline-[#0F5C5C] cursor-pointer"
+          className="h-[64px] md:h-[68px] rounded-[18px] bg-[#E5E5EA]/70 dark:bg-[#1A1A1C] border border-slate-900/[0.07] dark:border-[#2C2C2E] text-[#0E1B2C] dark:text-[#F8FAFC] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
           aria-label="Backspace delete last digit"
         >
-          <Delete className="w-8 h-8 text-[#0F5C5C] dark:text-[#12B5A6]" strokeWidth={2.5} />
+          <Delete className="w-7 h-7 text-[#0D9488] dark:text-[#2DD4BF]" strokeWidth={2.2} />
         </button>
       </div>
 
       {allowDecimal && (
-        <div className="mt-2 text-center">
+        <div className="mt-2.5 text-center">
           <button
             type="button"
             onClick={handleClear}
-            className="px-4 py-2 text-sm font-bold text-[#D64545] hover:underline cursor-pointer"
+            className="px-4 py-1.5 text-xs font-semibold text-[#EF4444] hover:underline cursor-pointer"
           >
             {language === 'hi' ? 'पूरा साफ़ करें (Clear all)' : 'Clear all numbers'}
           </button>

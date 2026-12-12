@@ -1,56 +1,106 @@
 import {
-  Calendar,
-  ChevronRight,
+  ArrowRight,
+  Check,
+  Download,
   FileText,
-  Flame,
+  Lightbulb,
   Pill,
   Plus,
-  Share2,
-  Sparkles,
-  TrendingUp,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AddMedicineModal } from '../components/AddMedicineModal';
 import { AddSheet } from '../components/AddSheet';
 import { ExportPrescriptionModal } from '../components/ExportPrescriptionModal';
 import { FamilyStrip } from '../components/FamilyStrip';
 import { HomeVitalsGraph } from '../components/HomeVitalsGraph';
-import { MedicineSearchDirectory } from '../components/MedicineSearchDirectory';
-import { MedicinesSchedule } from '../components/MedicinesSchedule';
 import { OnboardingModal } from '../components/OnboardingModal';
 import { ProSidebar } from '../components/ProSidebar';
-import { ScoreRing } from '../components/ScoreRing';
+import { ScoreRing, StreakMetrics } from '../components/ScoreRing';
 import { ShareDoctorReport } from '../components/ShareDoctorReport';
-import { StreakCard } from '../components/StreakCard';
-import { TodayChecklist } from '../components/TodayChecklist';
 import { TopHeader } from '../components/TopHeader';
 import { VitalCard } from '../components/VitalCard';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import * as api from '../services/apiClient';
-import { getPaymentStatus, createOrder, verifyPayment, openRazorpayCheckout } from '../services/payments';
-import { HealthScoreDetails, HealthStatus, Member, Medicine, Reading } from '../types';
+import { createOrder, getPaymentStatus, openRazorpayCheckout, verifyPayment } from '../services/payments';
+import { HealthScoreDetails, HealthStatus, Medicine, Reading } from '../types';
+import { readBootCache, writeBootCache } from '../utils/bootCache';
 import { bmiInfo, calculateHealthScore } from '../utils/healthRules';
+
+const ACTIVITY_DAYS_STORAGE_KEY = 'pehlecure_activity_days_v1';
+const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
+
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function readStoredMemberDays(memberId: string): string[] {
+  try {
+    const raw = localStorage.getItem(ACTIVITY_DAYS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed?.[memberId]) ? parsed[memberId] : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordMemberActivityDay(memberId: string, dateKey: string): void {
+  try {
+    const raw = localStorage.getItem(ACTIVITY_DAYS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const existing = new Set<string>(Array.isArray(parsed?.[memberId]) ? parsed[memberId] : []);
+    existing.add(dateKey);
+    // Retain up to 90 recent dates per member to keep localStorage lightweight
+    parsed[memberId] = Array.from(existing).sort().slice(-90);
+    localStorage.setItem(ACTIVITY_DAYS_STORAGE_KEY, JSON.stringify(parsed));
+  } catch {
+    // Ignore storage quota / private-mode restrictions
+  }
+}
 
 export const Home: React.FC = () => {
   const navigate = useNavigate();
-  const { user, isManager, members, family } = useAuth();
+  const { user, isManager, members } = useAuth();
   const { language } = usePreferences();
 
-  // Active member for dashboard (defaults to logged-in user's member, or first member)
+  const [bootSnapshot] = useState(() => readBootCache(api.getToken()));
+
   const [activeMemberId, setActiveMemberId] = useState<string>(() => {
-    return user?.memberId || members[0]?.id || 'm2';
+    if (!isManager && user?.memberId) return user.memberId;
+    return bootSnapshot?.selectedMemberId || user?.memberId || members[0]?.id || 'm2';
   });
 
-  const [readings, setReadings] = useState<Reading[]>([]);
-  const [medicines, setMedicines] = useState<Medicine[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Ensure normal members stay strictly locked to their own memberId
+  useEffect(() => {
+    if (!isManager && user?.memberId && activeMemberId !== user.memberId) {
+      setActiveMemberId(user.memberId);
+    }
+  }, [isManager, user?.memberId, activeMemberId]);
+
+  const [readings, setReadings] = useState<Reading[]>(
+    () => bootSnapshot?.latestVitalsByMember?.[activeMemberId] || []
+  );
+  const [familyReadings, setFamilyReadings] = useState<Reading[]>(() => {
+    if (!bootSnapshot?.latestVitalsByMember) return [];
+    return Object.values(bootSnapshot.latestVitalsByMember).flat();
+  });
+  const [medicines, setMedicines] = useState<Medicine[]>(
+    () => bootSnapshot?.activeMedsByMember?.[activeMemberId] || []
+  );
+  const [checklistItems, setChecklistItems] = useState<api.ChecklistItem[]>(() =>
+    api.getTodayChecklist()
+  );
+  const [refreshTick, setRefreshTick] = useState(0);
+
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [showDoctorReport, setShowDoctorReport] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
-  // Premium status
   const [premiumStatus, setPremiumStatus] = useState<{
     isPremium: boolean;
     premiumUntil: string | null;
@@ -70,7 +120,6 @@ export const Home: React.FC = () => {
   });
   const [paying, setPaying] = useState(false);
 
-  // Medicine & Prescription Modals
   const [showAddMedModal, setShowAddMedModal] = useState(false);
   const [medModalMemberId, setMedModalMemberId] = useState<string>(activeMemberId);
   const [showExportRxModal, setShowExportRxModal] = useState(false);
@@ -87,7 +136,6 @@ export const Home: React.FC = () => {
     setPremiumStatus(data);
   };
 
-  // Check if first onboarding should show
   useEffect(() => {
     if (user && !user.onboardingCompleted && !localStorage.getItem('hn_onboarding_shown')) {
       setShowOnboarding(true);
@@ -120,59 +168,198 @@ export const Home: React.FC = () => {
     }
   };
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [allReadings, allMeds] = await Promise.all([
-        api.getReadings({ memberId: activeMemberId }),
-        api.getMedicines(activeMemberId),
-      ]);
-      setReadings(allReadings);
-      setMedicines(allMeds);
-    } finally {
-      setLoading(false);
+  const loadData = useCallback(async () => {
+    const scopedMemberId = !isManager ? user?.memberId || activeMemberId : activeMemberId;
+    // Instantly show cached vitals/meds when switching members before network settles
+    const cached = readBootCache(api.getToken());
+    if (cached?.latestVitalsByMember?.[scopedMemberId]) {
+      setReadings((prev) => (prev.length === 0 ? cached.latestVitalsByMember[scopedMemberId] : prev));
     }
-  };
+    if (cached?.activeMedsByMember?.[scopedMemberId]) {
+      setMedicines((prev) => (prev.length === 0 ? cached.activeMedsByMember[scopedMemberId] : prev));
+    }
+
+    try {
+      const [memberReadings, memberMeds] = await Promise.all([
+        api.getReadings({ memberId: scopedMemberId }),
+        api.getMedicines(scopedMemberId),
+      ]);
+      const safeReadings = Array.isArray(memberReadings) ? memberReadings : [];
+      const safeMeds = Array.isArray(memberMeds) ? memberMeds : [];
+      setReadings(safeReadings);
+      setMedicines(safeMeds);
+
+      writeBootCache(api.getToken(), {
+        selectedMemberId: scopedMemberId,
+        latestVitalsForMember: { memberId: scopedMemberId, readings: safeReadings },
+        activeMedsForMember: { memberId: scopedMemberId, medicines: safeMeds },
+      });
+
+      if (isManager) {
+        api.getReadings()
+          .then((all) => setFamilyReadings(Array.isArray(all) ? all : []))
+          .catch(() => {});
+      }
+    } catch (err) {
+      console.error('Failed to load summary data:', err);
+    }
+  }, [activeMemberId, isManager, user?.memberId]);
 
   useEffect(() => {
     loadData();
-  }, [activeMemberId]);
+  }, [loadData]);
+
+  useEffect(() => {
+    const onReadingSaved = () => {
+      loadData();
+      setRefreshTick((t) => t + 1);
+    };
+    window.addEventListener('pehle-reading-saved', onReadingSaved);
+    return () => window.removeEventListener('pehle-reading-saved', onReadingSaved);
+  }, [loadData]);
+
+  const handleRefreshAll = () => {
+    loadData();
+    setRefreshTick((t) => t + 1);
+  };
+
+  const handleToggleMedicine = async (medId: string) => {
+    const targetMed = medicines.find((m) => m.id === medId);
+    const willBeTaken = !targetMed?.takenToday;
+    setMedicines((prev) =>
+      prev.map((m) => (m.id === medId ? { ...m, takenToday: !m.takenToday } : m))
+    );
+    if (willBeTaken && activeMemberId) {
+      recordMemberActivityDay(activeMemberId, toLocalDateKey(new Date()));
+      setRefreshTick((t) => t + 1);
+    }
+    try {
+      const updated = await api.toggleMedicineTaken(medId);
+      setMedicines((prev) =>
+        prev.map((m) => (m.id === medId ? { ...m, takenToday: updated.takenToday } : m))
+      );
+    } catch {
+      loadData();
+    }
+  };
+
+  const handleToggleChecklist = (id: string) => {
+    const updated = api.toggleChecklistItem(id);
+    setChecklistItems(updated);
+    if (updated.some((it) => it.completed) && activeMemberId) {
+      recordMemberActivityDay(activeMemberId, toLocalDateKey(new Date()));
+      setRefreshTick((t) => t + 1);
+    }
+  };
 
   const currentMember = members.find((m) => m.id === activeMemberId) || members[0];
 
-  // Latest readings by type
   const latestBp = readings.find((r) => r.type === 'bp');
   const latestSugar = readings.find((r) => r.type === 'sugar');
   const latestWeight = readings.find((r) => r.type === 'weight');
-  const latestPulse = readings.find((r) => r.type === 'pulse' || r.pulse);
 
-  // BMI calculated only when weight & height exist
   const hasBmiInput = !!(latestWeight?.weightKg && currentMember?.heightCm);
   const bmiData = hasBmiInput
     ? bmiInfo(latestWeight!.weightKg!, currentMember!.heightCm!)
     : null;
 
-  // Health Score (0-100)
-  const scoreDetails: HealthScoreDetails = calculateHealthScore(readings, 5);
+  // Automatically compute current 7-day cycle (Mon -> Sun, resets every Monday)
+  // AND current calendar month streak score from real readings + daily check-ins
+  const streakMetrics: StreakMetrics = useMemo(() => {
+    const today = new Date();
+    const todayKey = toLocalDateKey(today);
+    const activeDates = new Set<string>(readStoredMemberDays(activeMemberId));
 
-  // Map member status dots for FamilyStrip dynamically
+    // Automatically mark every date where this member has a logged vital reading
+    readings.forEach((r) => {
+      if (!r.takenAt) return;
+      const d = new Date(r.takenAt);
+      if (!Number.isNaN(d.getTime())) {
+        activeDates.add(toLocalDateKey(d));
+      }
+    });
+
+    // Automatically mark today if any medicine was taken today
+    if (medicines.some((m) => m.takenToday)) {
+      activeDates.add(todayKey);
+    }
+
+    // Current 7-day cycle: Monday (index 0) -> Sunday (index 6)
+    const todayIndex = (today.getDay() + 6) % 7;
+    const monday = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - todayIndex
+    );
+
+    const weekDays = WEEK_LABELS.map((label, idx) => {
+      const dayDate = new Date(
+        monday.getFullYear(),
+        monday.getMonth(),
+        monday.getDate() + idx
+      );
+      const dateKey = toLocalDateKey(dayDate);
+      return {
+        label,
+        dateKey,
+        completed: activeDates.has(dateKey),
+        isToday: idx === todayIndex,
+      };
+    });
+
+    const weeklyCompleted = weekDays.filter((d) => d.completed).length;
+
+    // Monthly Streak Score: count unique active dates in the current calendar month
+    const year = today.getFullYear();
+    const month = today.getMonth();
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    let monthlyCompleted = 0;
+    activeDates.forEach((key) => {
+      if (key.startsWith(monthPrefix)) monthlyCompleted += 1;
+    });
+    const clampedMonthly = Math.min(daysInMonth, monthlyCompleted);
+    const monthlyScorePercent = Math.round(
+      (clampedMonthly / Math.max(1, daysInMonth)) * 100
+    );
+    const monthLabel = today.toLocaleDateString(
+      language === 'hi' ? 'hi-IN' : 'en-US',
+      { month: 'short' }
+    );
+
+    return {
+      weekDays,
+      weeklyCompleted,
+      monthlyCompleted: clampedMonthly,
+      daysInMonth,
+      monthlyScorePercent,
+      monthLabel,
+    };
+    // refreshTick ensures live re-computation when check-ins update localStorage
+  }, [readings, medicines, activeMemberId, language, refreshTick]);
+
+  const scoreDetails: HealthScoreDetails = calculateHealthScore(
+    readings,
+    streakMetrics.weeklyCompleted
+  );
+
   const memberStatuses: Record<string, HealthStatus> = {};
+  const statusPool = isManager && familyReadings.length > 0 ? familyReadings : readings;
   members.forEach((m) => {
-    const memberReading = readings.find((r) => r.memberId === m.id);
+    const memberReading = statusPool.find((r) => r.memberId === m.id);
     memberStatuses[m.id] = memberReading ? memberReading.status : 'green';
   });
 
-  // Friendly time ago
   const formatTimeAgo = (iso?: string) => {
     if (!iso) return language === 'hi' ? 'कोई रीडिंग नहीं' : 'No readings yet';
     const diffHours = Math.floor((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60));
     if (diffHours < 1) return language === 'hi' ? 'अभी-अभी' : 'Just now';
-    if (diffHours < 24) return language === 'hi' ? `${diffHours} घंटे पहले` : `${diffHours} hours ago`;
+    if (diffHours < 24) return language === 'hi' ? `${diffHours} घंटे पहले` : `${diffHours} hrs ago`;
     const days = Math.floor(diffHours / 24);
+    if (days === 1) return language === 'hi' ? 'कल' : 'Yesterday';
     return language === 'hi' ? `${days} दिन पहले` : `${days} days ago`;
   };
 
-  // Sparklines from real readings only (empty when no real readings)
   const bpSparkline = readings
     .filter((r) => r.type === 'bp' && r.systolic)
     .slice(0, 7)
@@ -202,20 +389,20 @@ export const Home: React.FC = () => {
 
   const getGreeting = () => {
     const h = new Date().getHours();
-    const name = currentMember?.name ? currentMember.name.split(' ')[0] : 'there';
+    const displayName = user?.name?.split(' ')[0] || currentMember?.name?.split(' ')[0] || 'there';
     if (language === 'hi') {
-      if (h < 12) return `सुप्रभात, ${name}`;
-      if (h < 17) return `नमस्ते, ${name}`;
-      return `शुभ संध्या, ${name}`;
+      if (h < 12) return `सुप्रभात, ${displayName}`;
+      if (h < 17) return `नमस्ते, ${displayName}`;
+      return `शुभ संध्या, ${displayName}`;
     }
-    if (h < 12) return `Good morning, ${name}`;
-    if (h < 17) return `Good afternoon, ${name}`;
-    return `Good evening, ${name}`;
+    if (h < 12) return `Good morning, ${displayName}`;
+    if (h < 17) return `Good afternoon, ${displayName}`;
+    return `Good evening, ${displayName}`;
   };
 
   const handleReadingSaved = (newReading: Reading, memberName: string) => {
     setIsAddSheetOpen(false);
-    loadData();
+    handleRefreshAll();
     navigate('/result', { state: { reading: newReading, memberName } });
   };
 
@@ -229,63 +416,76 @@ export const Home: React.FC = () => {
     setShowExportRxModal(true);
   };
 
+  const visibleMedicines = medicines.slice(0, 2);
+  const extraMedicinesCount = Math.max(0, medicines.length - visibleMedicines.length);
+
+  const sugarStatusPill = latestSugar
+    ? latestSugar.sugarContext === 'fasting'
+      ? language === 'hi'
+        ? 'फास्टिंग • सामान्य'
+        : `Fasting • ${latestSugar.status === 'green' ? 'Optimal' : 'Watch'}`
+      : undefined
+    : undefined;
+
   return (
-    <div className="min-h-screen bg-[#FFF9F0] dark:bg-[#08101A] pb-32 transition-colors">
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-black pb-28 lg:pb-10 transition-colors">
       <TopHeader />
 
-      <main className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 text-left">
-        {/* Date Strip & Greeting with Quick Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#FF6B4A]">
-              <Calendar className="w-3.5 h-3.5" />
-              <span>
-                {new Date().toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#0E1B2C] dark:text-white font-heading tracking-tight mt-0.5">
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 text-left">
+        {/* ROW 1A: Header Row */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
+          <div className="min-w-0">
+            <h1 className="text-[26px] sm:text-[32px] font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-[-0.025em] leading-tight">
               {getGreeting()}
-            </h2>
+            </h1>
+            <p className="text-xs sm:text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] mt-0.5 truncate">
+              {new Date().toLocaleDateString('en-US', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+              })}
+              {currentMember?.name
+                ? ` • ${language === 'hi' ? 'सक्रिय' : 'Active'}: ${currentMember.name}${
+                    currentMember.relation ? ` (${currentMember.relation})` : ''
+                  }`
+                : ''}
+            </p>
           </div>
 
-          {/* Quick Action Toolbar: Add Med, Export Rx & Doctor Report */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => handleOpenAddMedForMember(activeMemberId)}
-              className="flex-1 sm:flex-none justify-center py-2 px-3 rounded-2xl bg-[#0E1B2C] dark:bg-black text-white border border-transparent dark:border-white/20 text-xs font-black flex items-center gap-1.5 shadow-2xs hover:opacity-90 active:scale-95 cursor-pointer shrink-0"
-              title={`Add medicine for ${currentMember?.name}`}
-            >
-              <Pill className="w-3.5 h-3.5 text-[#12B5A6]" />
-              <span>+ Add Medicine</span>
-            </button>
-
+          {/* 3 Clean Action Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 md:overflow-visible md:flex-wrap md:pb-0 shrink-0">
             <button
               type="button"
               onClick={() => handleOpenExportRxForMember(activeMemberId)}
-              className="flex-1 sm:flex-none justify-center py-2 px-3 rounded-2xl bg-[#E6F8F6] dark:bg-[#12B5A6]/20 border border-[#12B5A6]/30 text-[#12B5A6] text-xs font-black flex items-center gap-1.5 hover:bg-[#D4F4F1] cursor-pointer shrink-0"
+              className="min-h-[40px] py-2 px-3.5 rounded-xl bg-white dark:bg-[#0A0A0A] hover:bg-[#F8FAFC] dark:hover:bg-[#18181B] border border-slate-900/10 dark:border-[#242428] text-[#0E1B2C] dark:text-[#F8FAFC] text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
               title={`Export prescription for ${currentMember?.name}`}
             >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Export Rx</span>
+              <Download className="w-3.5 h-3.5 text-[#0E1B2C] dark:text-[#CBD5E1]" />
+              <span>{language === 'hi' ? 'पर्चा एक्सपोर्ट' : 'Export Rx'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowDoctorReport(true)}
-              className="w-full sm:w-auto justify-center py-2 px-3 rounded-2xl bg-white dark:bg-[#17263A] border border-black/10 dark:border-white/10 text-xs font-black text-[#0E1B2C] dark:text-white flex items-center gap-1.5 shadow-2xs hover:border-[#12B5A6] cursor-pointer shrink-0"
+              className="min-h-[40px] py-2 px-3.5 rounded-xl bg-white dark:bg-[#0A0A0A] hover:bg-[#F8FAFC] dark:hover:bg-[#18181B] border border-slate-900/10 dark:border-[#242428] text-[#0E1B2C] dark:text-[#F8FAFC] text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
-              <FileText className="w-3.5 h-3.5 text-[#FF6B4A]" />
-              <span>Doctor Report</span>
+              <FileText className="w-3.5 h-3.5 text-[#0E1B2C] dark:text-[#CBD5E1]" />
+              <span>{language === 'hi' ? 'वाइटल्स रिपोर्ट' : 'Vitals Report'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleOpenAddMedForMember(activeMemberId)}
+              className="min-h-[40px] py-2 px-4 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+              title={`Add medicine for ${currentMember?.name}`}
+            >
+              <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+              <span>{language === 'hi' ? 'दवाई जोड़ें' : 'Add Medicine'}</span>
             </button>
           </div>
         </div>
 
-        {/* FAMILY STRIP (With Per-Member Add Med & Export Rx) */}
+        {/* ROW 1B: Single-Row Family Switcher Strip (Manager only) */}
         {isManager && (
           <FamilyStrip
             members={members}
@@ -293,120 +493,263 @@ export const Home: React.FC = () => {
             selectedMemberId={activeMemberId}
             onSelectMember={(id) => setActiveMemberId(id)}
             onAddMember={() => navigate('/family?action=add')}
-            onAddMedicine={handleOpenAddMedForMember}
-            onExportPrescription={handleOpenExportRxForMember}
+            refreshKey={refreshTick}
           />
         )}
 
-        {/* RESPONSIVE GRID: 2 BALANCED COLUMNS ON DESKTOP/LAPTOP, STACKED ON MOBILE */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Main Column (lg:col-span-7 xl:col-span-7): Health Score Ring & Vital Cards & Add Button */}
-          <div className="order-1 lg:col-span-7 xl:col-span-7 space-y-6">
-            {/* LARGE HEALTH SCORE RING (0-100) */}
-            <ScoreRing scoreDetails={scoreDetails} />
-
-            {/* VITAL CARDS IN 2-COLUMN GRID (BP, Sugar, Weight, BMI, Pulse) */}
-            <div>
-              <div className="flex items-center justify-between mb-2.5 px-1">
-                <h3 className="text-xl font-black text-[#0E1B2C] dark:text-white font-heading">
-                  {language === 'hi' ? 'दैनिक स्वास्थ्य मापदंड' : 'Recent Vitals'}
-                </h3>
-                <span className="text-xs font-bold text-[#7E90A5] dark:text-[#A0B2C6]">
-                  {currentMember?.name}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                {/* Blood Pressure */}
-                <VitalCard
-                  type="bp"
-                  title="Blood Pressure"
-                  titleHi="रक्तचाप"
-                  value={latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : '—'}
-                  unit="mmHg"
-                  status={latestBp?.status || 'green'}
-                  timeAgo={formatTimeAgo(latestBp?.takenAt)}
-                  sparklineData={bpSparkline}
-                  onClick={() => navigate('/track?tab=bp')}
-                />
-
-                {/* Blood Sugar */}
-                <VitalCard
-                  type="sugar"
-                  title="Blood Sugar"
-                  titleHi="ब्लड शुगर"
-                  value={latestSugar ? `${latestSugar.sugar}` : '—'}
-                  unit="mg/dL"
-                  status={latestSugar?.status || 'green'}
-                  timeAgo={formatTimeAgo(latestSugar?.takenAt)}
-                  sparklineData={sugarSparkline}
-                  onClick={() => navigate('/track?tab=sugar')}
-                />
-
-                {/* Weight */}
-                <VitalCard
-                  type="weight"
-                  title="Weight"
-                  titleHi="वजन"
-                  value={latestWeight ? `${latestWeight.weightKg}` : '—'}
-                  unit="kg"
-                  status={latestWeight?.status || 'green'}
-                  timeAgo={formatTimeAgo(latestWeight?.takenAt)}
-                  sparklineData={weightSparkline}
-                  onClick={() => navigate('/track?tab=weight')}
-                />
-
-                {/* Asian BMI */}
-                <VitalCard
-                  type="bmi"
-                  title="Asian BMI"
-                  titleHi="बीएमआई"
-                  value={bmiData ? `${bmiData.bmi}` : '—'}
-                  unit="kg/m²"
-                  status={bmiData?.status || 'green'}
-                  timeAgo={
-                    currentMember?.heightCm
-                      ? `Height: ${currentMember.heightCm} cm`
-                      : (language === 'hi' ? 'वजन और कद दर्ज करें' : 'Enter weight & height')
-                  }
-                  sparklineData={bmiSparkline}
-                  onClick={() => navigate('/me')}
-                />
-              </div>
-            </div>
-
-            {/* DEDICATED RECENT VITALS TREND GRAPH */}
-            <HomeVitalsGraph readings={readings} memberName={currentMember?.name} />
-
-            {/* PROMINENT ADD READING BUTTON (Elder friendly, clean mobile responsiveness) */}
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => setIsAddSheetOpen(true)}
-                className="w-full min-h-[58px] sm:min-h-[64px] py-3.5 sm:py-4 px-4 sm:px-6 rounded-2xl bg-gradient-to-r from-[#FF6B4A] via-[#FF7A59] to-[#FF9028] text-white font-black text-base sm:text-lg md:text-xl flex items-center justify-center gap-2 sm:gap-3 shadow-lg shadow-[#FF6B4A]/25 active:scale-98 transition-transform cursor-pointer text-center"
-              >
-                <Plus className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" strokeWidth={3} />
-                <span className="truncate sm:whitespace-normal">
-                  {language === 'hi'
-                    ? `+ ${currentMember?.name?.split(' ')[0] || 'परिवार'} के लिए नया माप दर्ज करें`
-                    : `+ Add reading for ${currentMember?.name?.split(' ')[0] || 'Member'}`}
-                </span>
-              </button>
-            </div>
+        {/* ROW 2: 2-Column Hero Bento (Vitality & Streak + Today's Care & Medications) */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left (6 cols): Unified Health Vitality & Streak */}
+          <div className="lg:col-span-6">
+            <ScoreRing
+              scoreDetails={scoreDetails}
+              streakDays={streakMetrics.weeklyCompleted}
+              streakMetrics={streakMetrics}
+            />
           </div>
 
-          {/* Secondary Column (lg:col-span-5 xl:col-span-5): Medicines Schedule, Checklist, Streak & Tips, ProSidebar */}
-          <div className="order-2 lg:col-span-5 xl:col-span-5 space-y-6">
-            {/* FEATURED MEDICINE SCHEDULE CARD */}
-            <MedicinesSchedule
-              medicines={medicines}
-              onRefresh={loadData}
-              memberId={activeMemberId}
-              onOpenAddMedicine={handleOpenAddMedForMember}
-              onExportPrescription={handleOpenExportRxForMember}
-            />
+          {/* Right (6 cols): Unified Today's Care & Medications */}
+          <div className="lg:col-span-6 rounded-[20px] bg-white dark:bg-[#0A0A0A] border border-slate-900/[0.07] dark:border-[#1F1F1F] shadow-[0_2px_12px_rgba(15,23,42,0.04)] p-5 flex flex-col justify-between gap-4 transition-colors">
+            {/* Card Header */}
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[15px] sm:text-base font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
+                {language === 'hi' ? 'आज की देखभाल और दवाइयाँ' : "Today's Care & Medications"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/medicines')}
+                className="inline-flex items-center gap-1 text-xs sm:text-[13px] font-semibold text-[#0D9488] dark:text-[#14B8A6] hover:text-[#0F766E] dark:hover:text-teal-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>{language === 'hi' ? 'पूर्ण कैबिनेट' : 'Full Cabinet'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
-            {/* Pro Membership Box (Now wide & comfortable on laptop, never squished) */}
+            {/* Active Prescriptions */}
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-[#0E1B2C] dark:text-[#E2E8F0]">
+                {language === 'hi' ? 'सक्रिय दवाइयाँ' : 'Active Prescriptions'}
+              </p>
+
+              {visibleMedicines.length === 0 ? (
+                <div className="flex items-center justify-between gap-3 py-2.5 px-3 rounded-xl bg-[#F8FAFC] dark:bg-[#121214] border border-dashed border-slate-200 dark:border-[#242428]">
+                  <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-[#A1A1AA] min-w-0">
+                    <Pill className="w-4 h-4 text-[#0D9488] dark:text-[#14B8A6] shrink-0" />
+                    <span className="truncate">
+                      {language === 'hi'
+                        ? 'कोई सक्रिय दवाई नहीं जुड़ी है'
+                        : 'No active prescriptions scheduled'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAddMedForMember(activeMemberId)}
+                    className="text-xs font-semibold text-[#0D9488] dark:text-[#14B8A6] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    + {language === 'hi' ? 'जोड़ें' : 'Add'}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {visibleMedicines.map((med) => {
+                    const taken = Boolean(med.takenToday);
+                    const timeStr = (med.times || []).join(', ');
+                    return (
+                      <div
+                        key={med.id}
+                        className="flex items-start gap-2.5 py-1"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleMedicine(med.id)}
+                          aria-pressed={taken}
+                          aria-label={
+                            taken
+                              ? `Mark ${med.name} pending`
+                              : `Mark ${med.name} taken`
+                          }
+                          className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                            taken
+                              ? 'bg-[#0D9488] text-white'
+                              : 'border-2 border-slate-300 dark:border-[#3A3A3E] hover:border-[#0D9488] bg-white dark:bg-[#0A0A0A]'
+                          }`}
+                        >
+                          {taken && <Check className="w-3 h-3" strokeWidth={3} />}
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-[13px] font-bold leading-snug truncate ${
+                              taken
+                                ? 'text-[#475569] dark:text-[#A1A1AA]'
+                                : 'text-[#0E1B2C] dark:text-[#F8FAFC]'
+                            }`}
+                          >
+                            {med.name}
+                            {timeStr ? ` • ${timeStr}` : ''}
+                            {med.instructions ? ` ${med.instructions}` : ''}
+                          </p>
+                          <p className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA] truncate">
+                            {med.dose}
+                            {med.condition ? ` • ${med.condition}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {extraMedicinesCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/medicines')}
+                      className="text-[11px] font-semibold text-[#0D9488] dark:text-[#14B8A6] hover:underline cursor-pointer pl-7"
+                    >
+                      +{extraMedicinesCount}{' '}
+                      {language === 'hi' ? 'और दवाइयाँ कैबिनेट में देखें' : 'more in Cabinet'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Daily Routine Checklist Toggle Chips */}
+            <div className="space-y-2 pt-2 border-t border-slate-900/[0.06] dark:border-[#1F1F1F]">
+              <p className="text-xs font-bold text-[#0E1B2C] dark:text-[#E2E8F0]">
+                {language === 'hi' ? 'दैनिक रूटीन चेकलिस्ट' : 'Daily Routine Checklist'}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {checklistItems.slice(0, 4).map((item) => {
+                  const label =
+                    language === 'hi'
+                      ? item.textHi || item.titleHi
+                      : item.text || item.title;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="switch"
+                      aria-checked={item.completed}
+                      onClick={() => handleToggleChecklist(item.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-[0.98] ${
+                        item.completed
+                          ? 'bg-[#F0FDFA] dark:bg-teal-950/35 border-[#0D9488]/30 dark:border-teal-800/70 text-[#0E1B2C] dark:text-[#F8FAFC]'
+                          : 'bg-white dark:bg-[#121214] border-slate-900/10 dark:border-[#242428] text-[#475569] dark:text-[#A1A1AA] hover:border-[#0D9488]/45'
+                      }`}
+                    >
+                      <span className="truncate max-w-[160px]">{label}</span>
+                      {item.completed ? (
+                        <Check className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#14B8A6] shrink-0" strokeWidth={2.8} />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-[#3F3F46] shrink-0"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ROW 3: 4-Column Pinned Vitals Strip */}
+        <section
+          aria-label={language === 'hi' ? 'प्रमुख स्वास्थ्य मापदंड' : 'Pinned Vitals'}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+        >
+          <VitalCard
+            type="bp"
+            title="Blood Pressure"
+            titleHi="रक्तचाप"
+            value={latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : '—'}
+            unit="mmHg"
+            status={latestBp?.status || 'green'}
+            timeAgo={formatTimeAgo(latestBp?.takenAt)}
+            sparklineData={bpSparkline}
+            onClick={() => navigate('/track?tab=bp')}
+            onRecordClick={() => setIsAddSheetOpen(true)}
+          />
+
+          <VitalCard
+            type="sugar"
+            title="Blood Sugar"
+            titleHi="ब्लड शुगर"
+            value={latestSugar ? `${latestSugar.sugar}` : '—'}
+            unit="mg/dL"
+            status={latestSugar?.status || 'green'}
+            statusText={sugarStatusPill}
+            timeAgo={formatTimeAgo(latestSugar?.takenAt)}
+            sparklineData={sugarSparkline}
+            onClick={() => navigate('/track?tab=sugar')}
+            onRecordClick={() => setIsAddSheetOpen(true)}
+          />
+
+          <VitalCard
+            type="weight"
+            title="Weight"
+            titleHi="वजन"
+            value={latestWeight ? `${latestWeight.weightKg}` : '—'}
+            unit="kg"
+            status={latestWeight?.status || 'green'}
+            statusText={latestWeight ? (language === 'hi' ? 'स्थिर' : 'Stable') : undefined}
+            timeAgo={formatTimeAgo(latestWeight?.takenAt)}
+            sparklineData={weightSparkline}
+            onClick={() => navigate('/track?tab=weight')}
+            onRecordClick={() => setIsAddSheetOpen(true)}
+          />
+
+          <VitalCard
+            type="bmi"
+            title="Asian BMI"
+            titleHi="बीएमआई"
+            value={bmiData ? `${bmiData.bmi}` : '—'}
+            unit="kg/m²"
+            status={bmiData?.status || 'green'}
+            statusText={bmiData ? (language === 'hi' ? 'सामान्य' : 'Normal') : undefined}
+            timeAgo={
+              currentMember?.heightCm
+                ? `Height: ${currentMember.heightCm} cm`
+                : language === 'hi'
+                ? 'कद दर्ज करें'
+                : 'Add height'
+            }
+            sparklineData={bmiSparkline}
+            onClick={() => navigate('/me')}
+            onRecordClick={() => navigate('/me')}
+          />
+        </section>
+
+        {/* ROW 4: Bottom 2-Column Bento (Recent Vitals Trend + Daily Tip & Compact Plan Card) */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left (7 cols): Recharts Recent Vitals Trend */}
+          <div className="lg:col-span-7">
+            <HomeVitalsGraph
+              readings={readings}
+              memberName={currentMember?.name}
+              onLogClick={() => setIsAddSheetOpen(true)}
+            />
+          </div>
+
+          {/* Right (5 cols): Compact Stacked Column */}
+          <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
+            {/* Soft Teal-Tinted Daily Clinical Tip Card */}
+            <div className="rounded-[20px] bg-[#E6F7F5]/75 dark:bg-[#0B1C1B] border border-[#0D9488]/20 dark:border-teal-900/60 p-4 sm:p-5 space-y-1.5 transition-colors">
+              <div className="flex items-center gap-2">
+                <Lightbulb className="w-4 h-4 text-[#0D9488] dark:text-[#14B8A6] shrink-0" />
+                <h3 className="text-sm font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
+                  {language === 'hi' ? 'दैनिक स्वास्थ्य टिप' : 'Daily Clinical Tip'}
+                </h3>
+              </div>
+              <p className="text-xs sm:text-[13px] text-[#334155] dark:text-[#CBD5E1] leading-relaxed line-clamp-2">
+                {language === 'hi'
+                  ? 'बीपी नापने से 5 मिनट पहले आराम से बैठें। दोनों पैर ज़मीन पर रखें।'
+                  : 'Rest seated for 5 minutes with feet flat on the floor before checking BP.'}
+              </p>
+            </div>
+
+            {/* Compact Horizontal Free Trial / PRO Active Card */}
             <ProSidebar
               isPremium={premiumStatus.isPremium}
               premiumUntil={premiumStatus.premiumUntil}
@@ -418,39 +761,10 @@ export const Home: React.FC = () => {
               lastPayment={premiumStatus.lastPayment}
               memberSince={premiumStatus.memberSince}
             />
-
-            {/* TODAY'S CHECKLIST */}
-            <TodayChecklist />
-
-            {/* STREAK CARD ("5 days in a row") */}
-            <StreakCard streakDays={5} />
-
-            {/* DAILY WELLNESS TIP CARD */}
-            <div className="card-wellness p-4.5 bg-gradient-to-r from-[#E6F8F6] to-[#F0FDF4] dark:from-[#0B2529] dark:to-[#0B221A] border border-[#12B5A6]/20 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#12B5A6] text-white flex items-center justify-center shrink-0 shadow-xs">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-base font-black text-[#0E1B2C] dark:text-white font-heading">
-                  {language === 'hi' ? 'दैनिक स्वास्थ्य टिप' : 'Daily Doctor-Approved Tip'}
-                </h4>
-                <p className="text-xs md:text-sm font-semibold text-[#4A5B70] dark:text-[#A0B0C4] mt-0.5 leading-relaxed">
-                  {language === 'hi'
-                    ? 'बीपी नापने से 5 मिनट पहले आराम से बैठें। दोनों पैर ज़मीन पर रखें और बात न करें।'
-                    : 'Rest quietly for 5 minutes before checking blood pressure. Keep both feet flat on the floor.'}
-                </p>
-              </div>
-            </div>
           </div>
-        </div>
-
-        {/* UNIVERSAL MEDICINE DIRECTORY & CLINICAL SEARCH HUB */}
-        <MedicineSearchDirectory
-          onAddMedicineToMember={(med, memId) => handleOpenAddMedForMember(memId)}
-        />
+        </section>
       </main>
 
-      {/* Floating Add Reading Sheet */}
       <AddSheet
         isOpen={isAddSheetOpen}
         onClose={() => setIsAddSheetOpen(false)}
@@ -458,7 +772,6 @@ export const Home: React.FC = () => {
         defaultMemberId={activeMemberId}
       />
 
-      {/* Doctor Report Modal */}
       {showDoctorReport && (
         <ShareDoctorReport
           member={currentMember}
@@ -468,15 +781,13 @@ export const Home: React.FC = () => {
         />
       )}
 
-      {/* Featured Add Medicine Modal with AI & Clinical Search */}
       <AddMedicineModal
         isOpen={showAddMedModal}
         onClose={() => setShowAddMedModal(false)}
-        onSuccess={loadData}
+        onSuccess={handleRefreshAll}
         initialMemberId={medModalMemberId}
       />
 
-      {/* Featured Export Prescription Modal */}
       <ExportPrescriptionModal
         isOpen={showExportRxModal}
         onClose={() => setShowExportRxModal(false)}
@@ -484,7 +795,6 @@ export const Home: React.FC = () => {
         onOpenAddMedicine={handleOpenAddMedForMember}
       />
 
-      {/* 4-Step Onboarding Modal for First Time Users */}
       <OnboardingModal
         isOpen={showOnboarding}
         onComplete={() => setShowOnboarding(false)}

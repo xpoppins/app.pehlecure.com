@@ -1,20 +1,10 @@
-import {
-  Activity,
-  AlertCircle,
-  CheckCircle2,
-  ChevronRight,
-  FileText,
-  Heart,
-  Pill,
-  Plus,
-  ShieldAlert,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePreferences } from '../context/PreferencesContext';
 import * as api from '../services/apiClient';
 import { HealthStatus, Member, Medicine } from '../types';
+import { MemberAvatar } from './MemberAvatar';
 
 interface FamilyStripProps {
   members: Member[];
@@ -22,8 +12,7 @@ interface FamilyStripProps {
   selectedMemberId?: string;
   onSelectMember: (id: string) => void;
   onAddMember?: () => void;
-  onAddMedicine?: (memberId: string) => void;
-  onExportPrescription?: (memberId: string) => void;
+  refreshKey?: number;
 }
 
 export const FamilyStrip: React.FC<FamilyStripProps> = ({
@@ -32,8 +21,7 @@ export const FamilyStrip: React.FC<FamilyStripProps> = ({
   selectedMemberId,
   onSelectMember,
   onAddMember,
-  onAddMedicine,
-  onExportPrescription,
+  refreshKey = 0,
 }) => {
   const navigate = useNavigate();
   const { language } = usePreferences();
@@ -41,34 +29,28 @@ export const FamilyStrip: React.FC<FamilyStripProps> = ({
 
   useEffect(() => {
     api.getMedicines()
-      .then((meds) => setAllMedicines(meds))
+      .then((meds) => setAllMedicines(Array.isArray(meds) ? meds : []))
       .catch(() => {});
-  }, []);
+  }, [refreshKey]);
 
-  const getStatusBadge = (st?: HealthStatus) => {
+  const getStatusMeta = (st?: HealthStatus) => {
     switch (st) {
       case 'red':
         return {
-          dot: 'bg-[#E5484D] ring-2 ring-[#E5484D]/40 animate-pulse',
-          badge: 'bg-[#FEECEE] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FF8A8A] border-[#E5484D]/30',
-          label: language === 'hi' ? 'ध्यान दें (High)' : 'Needs Attention',
-          icon: ShieldAlert,
+          dot: 'bg-[#EF4444]',
+          label: language === 'hi' ? 'ध्यान दें' : 'Attention',
         };
       case 'amber':
       case 'yellow':
         return {
-          dot: 'bg-[#E8A317] ring-2 ring-[#E8A317]/30',
-          badge: 'bg-[#FEF7E6] dark:bg-[#E8A317]/20 text-[#B87A00] dark:text-[#F3C465] border-[#E8A317]/30',
-          label: language === 'hi' ? 'मॉडरेट' : 'Moderate',
-          icon: AlertCircle,
+          dot: 'bg-[#F59E0B]',
+          label: language === 'hi' ? 'निगरानी' : 'Watch',
         };
       case 'green':
       default:
         return {
-          dot: 'bg-[#1FA971] ring-2 ring-[#1FA971]/30',
-          badge: 'bg-[#E8F8F1] dark:bg-[#1FA971]/20 text-[#147A50] dark:text-[#52D49C] border-[#1FA971]/30',
-          label: language === 'hi' ? 'स्थिर' : 'Optimal',
-          icon: CheckCircle2,
+          dot: 'bg-[#10B981]',
+          label: language === 'hi' ? 'सामान्य' : 'Optimal',
         };
     }
   };
@@ -77,169 +59,107 @@ export const FamilyStrip: React.FC<FamilyStripProps> = ({
     return allMedicines.filter((m) => m.memberId === memberId).length;
   };
 
+  const formatMemberLabel = (member: Member) => {
+    const cleanName = (member.name || '').trim();
+    const rel = (member.relation || '').trim();
+    if (!rel) return cleanName;
+    const lowerName = cleanName.toLowerCase();
+    const lowerRel = rel.toLowerCase();
+    if (lowerName.includes(lowerRel)) return cleanName;
+    if (lowerRel.includes('self') || lowerRel.includes('manager')) {
+      return `${cleanName.split(' ')[0]} (Self)`;
+    }
+    return cleanName;
+  };
+
   return (
-    <div className="card-wellness p-4 sm:p-5 bg-white dark:bg-[#0E1B2C] border border-black/10 dark:border-white/10 shadow-sm transition-all">
-      {/* Header with Title and "View All Family" link */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 px-1">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#E6F8F6] dark:bg-[#12B5A6]/20 text-[#12B5A6] flex items-center justify-center shrink-0">
-            <Users className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-base sm:text-lg font-black text-[#0E1B2C] dark:text-white font-heading truncate">
-              {language === 'hi' ? 'परिवार स्वास्थ्य व दवा प्रबंधन' : 'Family Health & Medicine Hub'}
-            </h3>
-            <p className="text-[11px] font-bold text-[#7E90A5] dark:text-[#A0B2C6] truncate">
-              {language === 'hi'
-                ? 'प्रत्येक सदस्य के लिए दवा जोड़ें या प्रिस्क्रिप्शन एक्सपोर्ट करें'
-                : 'Featured actions for each family member: add medicine & export prescription'}
-            </p>
-          </div>
-        </div>
+    <section className="rounded-[20px] bg-white dark:bg-[#0A0A0A] border border-slate-900/[0.07] dark:border-[#1F1F1F] shadow-[0_2px_12px_rgba(15,23,42,0.04)] py-3.5 px-4 sm:px-5 transition-colors">
+      {/* Header Row */}
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h2 className="text-sm sm:text-[15px] font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
+          {language === 'hi' ? 'परिवार के सदस्य' : 'Family Members'}
+        </h2>
 
         <button
           type="button"
           onClick={() => navigate('/family')}
-          className="text-xs font-black text-[#12B5A6] dark:text-[#5EEAD4] hover:underline flex items-center gap-1 cursor-pointer bg-[#E6F8F6] dark:bg-[#12B5A6]/25 px-2.5 py-1.5 rounded-xl transition-all shrink-0 ml-auto sm:ml-0 border border-[#12B5A6]/20"
+          className="inline-flex items-center gap-1 text-xs sm:text-[13px] font-semibold text-[#0D9488] dark:text-[#14B8A6] hover:text-[#0F766E] dark:hover:text-teal-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          <span>{language === 'hi' ? 'पूरा परिवार' : 'Manage All'}</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <span>{language === 'hi' ? 'फ़ैमिली ट्री प्रबंधित करें' : 'Manage Family Tree'}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* HORIZONTAL CARDS: A featured comprehensive card for EACH member */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+      {/* Single-Row Scrollable Family Pill Strip */}
+      <div
+        role="tablist"
+        aria-label={language === 'hi' ? 'परिवार के सदस्य चुनें' : 'Select family member'}
+        className="flex items-center gap-3 overflow-x-auto scrollbar-none py-0.5 -mx-0.5 px-0.5"
+      >
         {members.map((member) => {
           const st = memberStatuses[member.id] || 'green';
           const isSelected = selectedMemberId === member.id;
-          const statusInfo = getStatusBadge(st);
+          const statusMeta = getStatusMeta(st);
           const medCount = getMemberMedCount(member.id);
+          const medText =
+            language === 'hi'
+              ? `${medCount} दवा`
+              : `${medCount} ${medCount === 1 ? 'med' : 'meds'}`;
 
           return (
-            <div
+            <button
               key={member.id}
-              className={`rounded-2xl p-3.5 transition-all flex flex-col justify-between border relative ${
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => onSelectMember(member.id)}
+              title={`Switch to ${member.name}`}
+              className={`group shrink-0 inline-flex items-center gap-2.5 pl-2 pr-4 py-1.5 rounded-full border transition-all duration-150 cursor-pointer text-left min-h-[54px] active:scale-[0.985] ${
                 isSelected
-                  ? 'bg-[#F2FAF9] dark:bg-[#102336] border-[#12B5A6] ring-2 ring-[#12B5A6]/20 shadow-md'
-                  : 'bg-white dark:bg-[#142234] border-black/8 dark:border-white/10 hover:border-[#12B5A6]/50 shadow-xs'
+                  ? 'bg-[#E6F7F5]/75 dark:bg-[#14B8A6]/15 border-[#0D9488] dark:border-[#14B8A6] shadow-[0_1px_4px_rgba(13,148,136,0.14)]'
+                  : 'bg-white dark:bg-[#121214] border-slate-900/[0.09] dark:border-[#242428] hover:border-[#0D9488]/50 dark:hover:border-[#14B8A6]/50 hover:bg-[#F8FAFC] dark:hover:bg-[#18181B]'
               }`}
             >
-              {/* Member Basic Info Row (Clicking switches active member) */}
-              <div
-                onClick={() => onSelectMember(member.id)}
-                className="cursor-pointer group"
-                title={`Click to view ${member.name}'s readings on dashboard`}
-              >
-                <div className="flex items-start justify-between gap-2 mb-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    {/* Avatar with Status Dot */}
-                    <div className="relative shrink-0">
-                      <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#0E1B2C] dark:bg-black text-white border border-transparent dark:border-white/20 flex items-center justify-center text-base sm:text-lg font-black shadow-xs group-hover:scale-105 transition-transform">
-                        {member.name.charAt(0)}
-                      </div>
-                      <span
-                        className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-[#142234] ${statusInfo.dot}`}
-                        title={`Vitals: ${statusInfo.label}`}
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                        <h4 className="text-sm font-black text-[#0E1B2C] dark:text-white truncate group-hover:text-[#12B5A6] transition-colors">
-                          {member.name}
-                        </h4>
-                        {isSelected && (
-                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-[#12B5A6] text-white shrink-0">
-                            Active
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] font-bold text-[#7E90A5] dark:text-[#A0B2C6] truncate">
-                        {member.relation}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Status Tag */}
-                  <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap self-start ml-1.5 text-center ${statusInfo.badge}`}
-                  >
-                    {statusInfo.label}
-                  </span>
-                </div>
-
-                {/* Health Condition Tags & Med count */}
-                <div className="flex items-center justify-between gap-1 text-[11px] pt-1 pb-2.5 border-t border-black/5 dark:border-white/5">
-                  <div className="flex items-center gap-1 text-[#7E90A5] dark:text-[#A0B2C6] truncate min-w-0">
-                    <Heart className="w-3 h-3 text-[#FF6B4A] shrink-0" />
-                    <span className="truncate font-semibold text-[#4A5B70] dark:text-[#CBD5E1]">
-                      {member.conditions && member.conditions.length > 0
-                        ? member.conditions.slice(0, 2).join(', ')
-                        : 'Routine Monitoring'}
-                    </span>
-                  </div>
-
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#E6F8F6] dark:bg-[#12B5A6]/20 text-[#12B5A6] dark:text-[#5EEAD4] border border-[#12B5A6]/30 shrink-0 whitespace-nowrap">
-                    💊 {medCount} {medCount === 1 ? 'med' : 'meds'}
-                  </span>
-                </div>
+              {/* Animated Illustrated Avatar with blinking eyes & subtle micro-gestures */}
+              <div className="relative shrink-0">
+                <MemberAvatar
+                  member={member}
+                  size="sm"
+                  isSelected={false}
+                  animated
+                  className="group-hover:scale-105 transition-transform duration-150"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#0A0A0A] ${statusMeta.dot}`}
+                />
               </div>
 
-              {/* FEATURED ACTION BUTTONS FOR THIS EXACT FAMILY MEMBER */}
-              <div className="pt-2.5 border-t border-black/8 dark:border-white/10 grid grid-cols-2 gap-2 mt-auto">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onAddMedicine) onAddMedicine(member.id);
-                  }}
-                  className="w-full min-h-[36px] py-2 px-2 rounded-xl bg-[#12B5A6] hover:bg-[#0EA092] text-white font-black text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer min-w-0"
-                  title={`Add medicine for ${member.name}`}
-                  aria-label={`Add medicine for ${member.name}`}
-                >
-                  <Pill className="w-3.5 h-3.5 text-white shrink-0" />
-                  <span className="truncate">+ Add Med</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onExportPrescription) onExportPrescription(member.id);
-                  }}
-                  className="w-full min-h-[36px] py-2 px-2 rounded-xl bg-[#E6F8F6] hover:bg-[#D4F4F1] dark:bg-[#1A2E44] dark:hover:bg-[#223B56] border border-[#12B5A6]/40 text-[#0F5C5C] dark:text-[#5EEAD4] font-black text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 active:scale-98 transition-all cursor-pointer min-w-0"
-                  title={`Export doctor prescription record for ${member.name}`}
-                  aria-label={`Export doctor prescription record for ${member.name}`}
-                >
-                  <FileText className="w-3.5 h-3.5 text-[#12B5A6] dark:text-[#5EEAD4] shrink-0" />
-                  <span className="truncate">Export Rx</span>
-                </button>
+              <div className="min-w-0">
+                <span className="block text-[13px] font-bold text-[#0E1B2C] dark:text-[#F8FAFC] leading-tight whitespace-nowrap max-w-[155px] truncate">
+                  {formatMemberLabel(member)}
+                </span>
+                <span className="block text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA] leading-tight mt-0.5 whitespace-nowrap tabular-nums">
+                  {statusMeta.label} • {medText}
+                </span>
               </div>
-            </div>
+            </button>
           );
         })}
 
-        {/* Add Family Member Card */}
+        {/* Matching Inline Dashed + Add Pill */}
         {onAddMember && (
           <button
             type="button"
             onClick={onAddMember}
-            className="rounded-2xl p-4 border-2 border-dashed border-[#12B5A6]/40 hover:border-[#12B5A6] hover:bg-[#E6F8F6]/40 dark:hover:bg-[#12B5A6]/10 flex flex-col items-center justify-center text-center gap-2 transition-all cursor-pointer min-h-[140px]"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-1.5 min-h-[54px] rounded-full border border-dashed border-slate-300 dark:border-[#2E2E32] hover:border-[#0D9488] dark:hover:border-[#14B8A6] hover:bg-[#E6F7F5]/45 dark:hover:bg-[#14B8A6]/10 text-[#0E1B2C] dark:text-[#F8FAFC] text-[13px] font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap active:scale-[0.985]"
+            title={language === 'hi' ? 'नया सदस्य जोड़ें' : 'Add family member'}
           >
-            <div className="w-10 h-10 rounded-xl bg-[#E6F8F6] dark:bg-[#12B5A6]/20 text-[#12B5A6] dark:text-[#5EEAD4] flex items-center justify-center">
-              <Plus className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-[#12B5A6] dark:text-[#5EEAD4] block">
-                + {language === 'hi' ? 'नया सदस्य जोड़ें' : 'Add Family Member'}
-              </span>
-              <span className="text-[10px] font-bold text-[#7E90A5] dark:text-[#A0B2C6]">
-                {language === 'hi' ? 'माता-पिता या बच्चे' : 'Add parents or dependents'}
-              </span>
-            </div>
+            <Plus className="w-4 h-4 text-[#0D9488] dark:text-[#14B8A6]" strokeWidth={2.4} />
+            <span>{language === 'hi' ? 'जोड़ें' : 'Add'}</span>
           </button>
         )}
       </div>
-    </div>
+    </section>
   );
 };

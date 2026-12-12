@@ -17,11 +17,11 @@ export const ReadingResult: React.FC = () => {
 
   if (!reading) {
     return (
-      <div className="min-h-screen bg-[#FFF9F0] p-6 flex flex-col items-center justify-center max-w-md mx-auto">
-        <p className="text-xl font-bold text-[#1F2933]">No reading found.</p>
+      <div className="min-h-screen bg-[#F2F2F7] dark:bg-black p-6 flex flex-col items-center justify-center max-w-md mx-auto">
+        <p className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC]">No reading found.</p>
         <button
           onClick={() => navigate('/')}
-          className="mt-4 px-6 py-3 bg-[#0F5C5C] text-white rounded-2xl font-bold cursor-pointer"
+          className="mt-4 px-6 py-3 bg-[#0D9488] hover:bg-[#0F766E] text-white rounded-xl font-semibold cursor-pointer"
         >
           Go to Home
         </button>
@@ -29,7 +29,6 @@ export const ReadingResult: React.FC = () => {
     );
   }
 
-  // Format values
   let headline = '';
   let subValue = '';
   let unit = '';
@@ -55,23 +54,22 @@ export const ReadingResult: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFF9F0] dark:bg-[#08101A] pb-24 pb-safe transition-colors">
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-black pb-24 pb-safe transition-colors">
       <TopHeader />
 
-      <main className="max-w-md md:max-w-lg mx-auto p-4 md:p-6 space-y-6">
-        <div className="text-center my-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#0F5C5C] bg-[#E7F3F3] px-3.5 py-1 rounded-full">
+      <main className="max-w-md md:max-w-lg mx-auto px-4 py-6 space-y-6">
+        <div className="text-center">
+          <span className="inline-flex px-3.5 py-1 rounded-full text-xs font-semibold bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF]">
             {memberName}
           </span>
-          <h2 className="text-3xl font-black text-[#0F5C5C] mt-2">
+          <h2 className="text-[28px] font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight mt-2">
             {language === 'hi' ? 'माप सुरक्षित हो गया' : 'Reading Saved!'}
           </h2>
-          <p className="text-sm font-semibold text-[#1F2933]/70 mt-1">
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1 tabular-nums">
             {new Date(reading.takenAt).toLocaleString()}
           </p>
         </div>
 
-        {/* FULL-WIDTH CARD IN THE STATUS COLOUR WITH BIG ICON AND SIMPLE SENTENCE */}
         <StatusCard
           status={reading.status}
           headlineValue={headline}
@@ -80,19 +78,40 @@ export const ReadingResult: React.FC = () => {
           explanation={reading.statusText}
           title={
             reading.type === 'bp'
-              ? (language === 'hi' ? 'रक्तचाप परिणाम' : 'Blood Pressure Result')
+              ? language === 'hi'
+                ? 'रक्तचाप परिणाम'
+                : 'Blood Pressure Result'
               : reading.type === 'sugar'
-              ? (language === 'hi' ? 'शुगर परिणाम' : 'Blood Sugar Result')
-              : (language === 'hi' ? 'वज़न परिणाम' : 'Weight Result')
+              ? language === 'hi'
+                ? 'शुगर परिणाम'
+                : 'Blood Sugar Result'
+              : language === 'hi'
+              ? 'वज़न परिणाम'
+              : 'Weight Result'
           }
         />
 
-        {/* ACTIONS: DONE BUTTON & ADD ANOTHER LINK */}
-        <div className="space-y-4 pt-4">
+        {reading.note && reading.note.trim() && (
+          <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/50 px-4 py-3 flex items-start gap-2 text-left">
+            <span aria-hidden="true" className="text-sm shrink-0 mt-0.5">
+              💬
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0D9488] dark:text-teal-400">
+                {language === 'hi' ? 'सहेजी गई टिप्पणी' : 'Saved Remark'}
+              </p>
+              <p className="text-sm italic text-[#0E1B2C] dark:text-neutral-200 break-words mt-0.5">
+                &ldquo;{reading.note.trim()}&rdquo;
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-3 pt-2">
           <BigButton
             variant="primary"
             onClick={() => navigate('/')}
-            icon={<Check className="w-8 h-8" strokeWidth={3} />}
+            icon={<Check className="w-7 h-7" strokeWidth={2.75} />}
           >
             {language === 'hi' ? 'हो गया (Done)' : 'Done'}
           </BigButton>
@@ -101,7 +120,7 @@ export const ReadingResult: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(`/add-reading?memberId=${reading.memberId}`)}
-              className="inline-flex items-center gap-2 text-lg font-bold text-[#FF7A59] hover:underline py-2 px-4 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-base font-semibold text-[#FF6B2B] hover:underline py-2 px-4 cursor-pointer"
             >
               <Plus className="w-5 h-5" strokeWidth={2.5} />
               <span>{language === 'hi' ? 'एक और माप दर्ज करें' : 'Add another reading'}</span>

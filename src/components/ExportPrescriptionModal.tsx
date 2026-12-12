@@ -2,15 +2,11 @@ import {
   Check,
   Clipboard,
   Clock,
-  Download,
-  FileText,
-  Heart,
   MessageCircle,
   Pill,
   Plus,
   Printer,
   ShieldCheck,
-  User as UserIcon,
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -53,7 +49,8 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
   useEffect(() => {
     if (selectedMemberId) {
       setLoading(true);
-      api.getMedicines(selectedMemberId)
+      api
+        .getMedicines(selectedMemberId)
         .then(setMedicines)
         .finally(() => setLoading(false));
     }
@@ -72,7 +69,7 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
   const generatePrescriptionText = () => {
     if (!currentMember) return '';
     let text = `========================================\n`;
-    text += `HEALTHNEST MEDICAL PRESCRIPTION RECORD\n`;
+    text += `pehleCURE MEDICAL PRESCRIPTION RECORD\n`;
     text += `Family Vault: ${family?.name || 'Family Vault'}\n`;
     text += `Prescription ID: ${rxId}\n`;
     text += `Date: ${currentDate}\n`;
@@ -94,7 +91,7 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
 
     text += `----------------------------------------\n`;
     text += `Special Instructions: Take all medications at consistent times. Review with physician every 3-6 months.\n`;
-    text += `Generated digitally via MEDITREE Family Health Vault\n`;
+    text += `Generated digitally via pehleCURE Family Health Vault\n`;
     return text;
   };
 
@@ -115,21 +112,21 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="card-wellness p-4 sm:p-6 bg-white dark:bg-[#0E1B2C] max-w-2xl w-full max-h-[94vh] overflow-y-auto relative border border-black/10 dark:border-white/10 shadow-2xl flex flex-col justify-between">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="card-apple p-4 sm:p-6 max-w-2xl w-full max-h-[94vh] overflow-y-auto relative shadow-2xl flex flex-col justify-between">
         <button
           type="button"
           onClick={onClose}
-          className="print:hidden absolute top-4 right-4 w-8 h-8 rounded-full bg-black/5 dark:bg-black/9 text-[#0E1B2C] dark:text-white flex items-center justify-center hover:opacity-80 cursor-pointer"
+          className="print:hidden absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#64748B] hover:text-[#0E1B2C] dark:hover:text-white flex items-center justify-center cursor-pointer"
+          aria-label="Close prescription modal"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Member Selector Strip (Hidden in Print) */}
+        {/* Member Selector Strip */}
         <div className="print:hidden mb-4 pr-10">
-          <label className="block text-xs font-black uppercase text-[#7E90A5] mb-2">
-            Select Family Member Prescription:
+          <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2">
+            {language === 'hi' ? 'सदस्य चुनें' : 'Select Family Member Prescription'}
           </label>
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             {members.map((m) => (
@@ -137,10 +134,10 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedMemberId(m.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-black shrink-0 transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all cursor-pointer border ${
                   selectedMemberId === m.id
-                    ? 'bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] shadow-xs'
-                    : 'bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white border border-black/10 dark:border-white/10 hover:border-[#12B5A6]'
+                    ? 'bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] border-[#0D9488]'
+                    : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] border-transparent'
                 }`}
               >
                 {m.name} ({m.relation})
@@ -150,65 +147,76 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
         </div>
 
         {/* PRINTABLE PRESCRIPTION CANVAS */}
-        <div id="prescription-printable-area" className="bg-[#FAFBFD] dark:bg-[#111C2B] p-5 sm:p-6 rounded-3xl border-2 border-black/8 dark:border-white/10 text-left print:bg-white print:text-black print:border-none print:p-0">
-          {/* Prescription Clinic / Vault Header */}
-          <div className="flex items-start justify-between border-b-2 border-black/10 dark:border-white/10 pb-4 mb-4">
+        <div
+          id="prescription-printable-area"
+          className="bg-[#F8FAFC] dark:bg-[#141414] p-5 sm:p-6 rounded-2xl border border-slate-900/[0.08] dark:border-[#222224] text-left print:bg-white print:text-black print:border-none print:p-0"
+        >
+          <div className="flex items-start justify-between border-b border-slate-900/[0.1] dark:border-[#222224] pb-4 mb-4 gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#0E1B2C] text-white flex items-center justify-center font-heading font-black text-xl shadow-xs shrink-0">
-                <span className="text-[#FF6B4A]">Rx</span>
+              <div className="w-11 h-11 rounded-2xl bg-[#0D9488] text-white flex items-center justify-center font-heading font-extrabold text-lg shrink-0">
+                Rx
               </div>
               <div>
-                <h2 className="text-xl sm:text-2xl font-black text-[#0E1B2C] dark:text-white font-heading tracking-tight">
-                  MEDITREE Family Care
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
+                  pehle<span className="text-[#0D9488] dark:text-[#14B8A6]">CURE</span> Family Care
                 </h2>
-                <p className="text-xs font-bold text-[#12B5A6]">
+                <p className="text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF]">
                   Digital Health Vault • Verified Medication Record
                 </p>
-                <p className="text-[11px] text-[#7E90A5]">
-                  Family Group: <span className="font-extrabold text-[#0E1B2C] dark:text-white">{family?.name || 'Family Vault'}</span>
+                <p className="text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+                  Family Group:{' '}
+                  <span className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]">
+                    {family?.name || 'Family Vault'}
+                  </span>
                 </p>
               </div>
             </div>
 
             <div className="text-right">
-              <span className="inline-block px-2.5 py-1 rounded-lg bg-[#E6F8F6] text-[#12B5A6] text-xs font-black font-mono">
+              <span className="inline-block px-2.5 py-1 rounded-lg bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] text-xs font-bold font-mono">
                 {rxId}
               </span>
-              <p className="text-[11px] font-bold text-[#7E90A5] mt-1">
+              <p className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1">
                 Issued: {currentDate}
               </p>
             </div>
           </div>
 
-          {/* Patient Profile Card */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-white dark:bg-[#17263A] border border-black/8 dark:border-white/10 mb-4 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 rounded-2xl bg-white dark:bg-[#0D0D0D] border border-slate-900/[0.07] dark:border-[#222224] mb-4 text-xs">
             <div>
-              <p className="text-[10px] font-black uppercase text-[#7E90A5]">Patient Name</p>
-              <p className="font-extrabold text-[#0E1B2C] dark:text-white truncate">{currentMember?.name}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Patient Name
+              </p>
+              <p className="font-bold text-[#0E1B2C] dark:text-[#F8FAFC] truncate">{currentMember?.name}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black uppercase text-[#7E90A5]">Relation / Role</p>
-              <p className="font-bold text-[#0E1B2C] dark:text-white">{currentMember?.relation}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Relation / Role
+              </p>
+              <p className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]">{currentMember?.relation}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black uppercase text-[#7E90A5]">Known Conditions</p>
-              <p className="font-bold text-[#0E1B2C] dark:text-white truncate">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Known Conditions
+              </p>
+              <p className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] truncate">
                 {currentMember?.conditions.length ? currentMember.conditions.join(', ') : 'Routine Wellness'}
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-black uppercase text-[#7E90A5]">Emergency Contact</p>
-              <p className="font-bold text-[#0E1B2C] dark:text-white">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Emergency Contact
+              </p>
+              <p className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] tabular-nums">
                 {currentMember?.emergencyContact?.phone || 'Family Physician'}
               </p>
             </div>
           </div>
 
-          {/* Active Medicines Table */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-black text-[#0E1B2C] dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Pill className="w-4 h-4 text-[#12B5A6]" />
+              <h4 className="text-xs font-bold text-[#0E1B2C] dark:text-[#F8FAFC] uppercase tracking-[0.06em] flex items-center gap-1.5">
+                <Pill className="w-4 h-4 text-[#0D9488]" />
                 <span>Prescribed Medications ({medicines.length})</span>
               </h4>
               {onOpenAddMedicine && (
@@ -218,29 +226,29 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
                     onClose();
                     onOpenAddMedicine(selectedMemberId);
                   }}
-                  className="print:hidden text-xs font-black text-[#FF6B4A] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="print:hidden text-xs font-semibold text-[#FF6B2B] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Add another medicine</span>
+                  <span>Add another medicine</span>
                 </button>
               )}
             </div>
 
             {loading ? (
-              <p className="text-center text-xs font-bold text-[#7E90A5] py-6">
+              <p className="text-center text-xs font-medium text-[#64748B] py-6">
                 Loading prescription...
               </p>
             ) : medicines.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl bg-white dark:bg-[#17263A] border border-dashed border-black/15 text-xs text-[#7E90A5]">
-                <p className="font-bold text-[#0E1B2C] dark:text-white mb-1">
+              <div className="p-6 text-center rounded-2xl bg-white dark:bg-[#0D0D0D] border border-dashed border-slate-900/[0.12] dark:border-[#2C2C2E] text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                <p className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] mb-1">
                   No active medicines recorded for {currentMember?.name}.
                 </p>
                 <p>Tap below to add their daily medications.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#17263A]">
+              <div className="overflow-x-auto rounded-2xl border border-slate-900/[0.08] dark:border-[#222224] bg-white dark:bg-[#0D0D0D]">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F4F6F9] dark:bg-[#132032] text-[#7E90A5] font-black text-[10px] uppercase border-b border-black/8 dark:border-white/8">
+                  <thead className="bg-[#F2F2F7] dark:bg-[#141414] text-[#64748B] dark:text-[#A1A1AA] font-semibold text-[10px] uppercase tracking-[0.05em] border-b border-slate-900/[0.07] dark:border-[#222224]">
                     <tr>
                       <th className="py-2.5 px-3">#</th>
                       <th className="py-2.5 px-3">Medicine & Strength</th>
@@ -249,33 +257,37 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
                       <th className="py-2.5 px-3">Instructions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/5 dark:divide-white/5 font-semibold">
+                  <tbody className="divide-y divide-slate-900/[0.06] dark:divide-[#222224] font-medium">
                     {medicines.map((med, idx) => (
-                      <tr key={med.id} className="hover:bg-black/2 dark:hover:bg-white/2">
-                        <td className="py-3 px-3 font-mono font-bold text-[#7E90A5]">{idx + 1}</td>
+                      <tr key={med.id}>
+                        <td className="py-3 px-3 font-mono text-[#64748B] dark:text-[#A1A1AA] tabular-nums">
+                          {idx + 1}
+                        </td>
                         <td className="py-3 px-3">
-                          <p className="font-black text-[#0E1B2C] dark:text-white text-xs">{med.name}</p>
+                          <p className="font-bold text-[#0E1B2C] dark:text-[#F8FAFC] text-xs">{med.name}</p>
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[10px] text-[#12B5A6] font-bold">{med.dose}</span>
+                            <span className="text-[11px] text-[#0D9488] dark:text-[#2DD4BF] font-semibold">
+                              {med.dose}
+                            </span>
                             {med.genericName && (
-                              <span className="text-[10px] text-[#7E90A5] font-semibold">
+                              <span className="text-[10px] text-[#64748B] dark:text-[#A1A1AA]">
                                 • {med.genericName}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="py-3 px-3">
-                          <span className="inline-flex items-center gap-1 font-bold text-[#0E1B2C] dark:text-white">
-                            <Clock className="w-3 h-3 text-[#FF6B4A]" />
+                        <td className="py-3 px-3 tabular-nums">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]">
+                            <Clock className="w-3 h-3 text-[#FF6B2B]" />
                             <span>{med.times.join(', ')}</span>
                           </span>
                         </td>
                         <td className="py-3 px-3">
-                          <span className="inline-block px-2 py-0.5 rounded-full bg-[#E6F8F6] text-[#12B5A6] font-bold text-[10px]">
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] font-semibold text-[10px]">
                             {med.condition || 'General Care'}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-[#4A5B70] dark:text-[#A0B0C4] text-[11px]">
+                        <td className="py-3 px-3 text-[#64748B] dark:text-[#A1A1AA] text-[11px]">
                           {med.instructions || 'Take with water'}
                         </td>
                       </tr>
@@ -286,26 +298,25 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
             )}
           </div>
 
-          {/* Verification Sign-Off Footer */}
-          <div className="mt-5 pt-4 border-t-2 border-dashed border-black/10 dark:border-white/10 flex items-center justify-between text-[11px] text-[#7E90A5]">
-            <div className="flex items-center gap-1.5 font-bold">
-              <ShieldCheck className="w-4 h-4 text-[#1FA971]" />
+          <div className="mt-5 pt-4 border-t border-dashed border-slate-900/[0.12] dark:border-[#2C2C2E] flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-[#10B981]" />
               <span>Certified Family Health Log • Accurate as of {currentDate}</span>
             </div>
             <div className="text-right">
-              <p className="font-black text-[#0E1B2C] dark:text-white">Authorized Caregiver / Doctor</p>
-              <div className="w-28 h-6 border-b border-black/30 dark:border-white/30 ml-auto mt-1" />
+              <p className="font-bold text-[#0E1B2C] dark:text-[#F8FAFC]">Authorized Caregiver / Doctor</p>
+              <div className="w-28 h-5 border-b border-slate-400 dark:border-[#3A3A3C] ml-auto mt-1" />
             </div>
           </div>
         </div>
 
-        {/* Action Buttons Toolbar (Hidden on Print) */}
-        <div className="print:hidden mt-4 pt-3 border-t border-black/8 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        {/* Action Buttons Toolbar */}
+        <div className="print:hidden mt-4 pt-3 border-t border-slate-900/[0.07] dark:border-[#222224] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={handlePrint}
-              className="py-2.5 px-4 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] font-black text-xs flex items-center gap-2 shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+              className="py-2.5 px-4 rounded-xl bg-[#0E1B2C] dark:bg-[#F8FAFC] text-white dark:text-[#0E1B2C] font-semibold text-xs flex items-center gap-2 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Print Prescription</span>
@@ -314,7 +325,7 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
             <button
               type="button"
               onClick={handleShareWhatsApp}
-              className="py-2.5 px-4 rounded-xl bg-[#25D366] text-white font-black text-xs flex items-center gap-1.5 shadow-xs hover:bg-[#20BE5A] active:scale-95 transition-all cursor-pointer"
+              className="py-2.5 px-4 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
             >
               <MessageCircle className="w-4 h-4" />
               <span>WhatsApp to Pharmacy</span>
@@ -325,12 +336,12 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
             <button
               type="button"
               onClick={handleCopy}
-              className="py-2.5 px-3.5 rounded-xl bg-white dark:bg-[#17263A] border border-black/15 dark:border-white/15 text-[#0E1B2C] dark:text-white font-bold text-xs flex items-center gap-1.5 hover:border-[#12B5A6] cursor-pointer"
+              className="py-2.5 px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] font-semibold text-xs flex items-center gap-1.5 hover:bg-slate-200 dark:hover:bg-[#262629] cursor-pointer"
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4 text-[#1FA971]" />
-                  <span className="text-[#1FA971]">Copied!</span>
+                  <Check className="w-4 h-4 text-[#10B981]" />
+                  <span className="text-[#047857] dark:text-[#6EE7B7]">Copied!</span>
                 </>
               ) : (
                 <>
@@ -347,10 +358,10 @@ export const ExportPrescriptionModal: React.FC<ExportPrescriptionModalProps> = (
                   onClose();
                   onOpenAddMedicine(selectedMemberId);
                 }}
-                className="py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-[#FF6B4A] to-[#FF9028] text-white font-black text-xs flex items-center gap-1 shadow-xs hover:opacity-95 active:scale-95 cursor-pointer"
+                className="py-2.5 px-3.5 rounded-xl bg-[#FF6B2B] hover:bg-[#EA580C] text-white font-semibold text-xs flex items-center gap-1 shadow-2xs active:scale-[0.98] cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>+ Add Med</span>
+                <span>Add Med</span>
               </button>
             )}
           </div>

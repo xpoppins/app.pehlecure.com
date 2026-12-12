@@ -100,3 +100,93 @@ exports.dismissAlert = async (req, res, next) => {
     res.json({ message: 'Dismissed' });
   } catch (err) { next(err); }
 };
+
+function computeOverviewAgeGroup(dob) {
+  if (!dob) return 'unknown';
+  const parsed = new Date(dob);
+  if (Number.isNaN(parsed.getTime())) return 'unknown';
+  const now = new Date();
+  let age = now.getFullYear() - parsed.getFullYear();
+  const m = now.getMonth() - parsed.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < parsed.getDate())) {
+    age -= 1;
+  }
+  if (age < 0 || age > 120) return 'unknown';
+  if (age >= 60) return 'senior';
+  if (age >= 38) return 'adult';
+  if (age >= 15) return 'young';
+  return 'child';
+}
+
+function mapReadingStatusToOverview(status) {
+  if (status === 'red') return 'critical';
+  if (status === 'amber' || status === 'yellow') return 'watch';
+  if (status === 'green') return 'optimal';
+  return 'awaiting';
+}
+
+exports.getTreeOverview = async (req, res, next) => {
+  try {
+    const familyId = req.user.familyId;
+    const [family, rawMembers, managerUsers, latestReadings] = await Promise.all([
+      Family.findById(familyId).select('name managerId').lean(),
+      Member.find({ familyId }).select('_id name relation gender dob userId').lean(),
+      User.find({ familyId, role: 'manager' }).select('_id memberId').lean(),
+      Reading.aggregate([
+        { $match: { familyId: familyId } },
+        { $sort: { takenAt: -1 } },
+        {
+          $group: {
+            _id: '$memberId',
+            status: { $first: '$status' },
+            takenAt: { $first: '$takenAt' },
+          },
+        },
+      ]),
+    ]);
+
+    const managerUserIds = new Set(managerUsers.map((u) => String(u._id)));
+    const managerMemberIds = new Set(
+      managerUsers.map((u) => (u.memberId ? String(u.memberId) : '')).filter(Boolean)
+    );
+    if (family?.managerId) {
+      managerUserIds.add(String(family.managerId));
+    }
+
+    const latestByMemberId = new Map();
+    latestReadings.forEach((r) => {
+      latestByMemberId.set(String(r._id), r);
+    });
+
+    const selfMemberId = req.user.memberId ? String(req.user.memberId) : null;
+
+    const overviewMembers = rawMembers.map((m) => {
+      const idStr = String(m._id);
+      const latest = latestByMemberId.get(idStr);
+      const isMemberManager =
+        managerMemberIds.has(idStr) ||
+        (m.userId ? managerUserIds.has(String(m.userId)) : false);
+      const isSelf = Boolean(selfMemberId && idStr === selfMemberId);
+
+      return {
+        _id: idStr,
+        id: idStr,
+        name: m.name,
+        relation: m.relation || 'Family Member',
+        gender: m.gender || 'other',
+        ageGroup: computeOverviewAgeGroup(m.dob),
+        isManager: isMemberManager,
+        isSelf,
+        overviewStatus: mapReadingStatusToOverview(latest?.status),
+        lastActiveAt: latest?.takenAt ? new Date(latest.takenAt).toISOString() : null,
+      };
+    });
+
+    res.json({
+      familyName: family?.name || 'My Family',
+      members: overviewMembers,
+    });
+  } catch (err) {
+    next(err);
+  }
+};

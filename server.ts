@@ -32,27 +32,143 @@ interface ExtendedFamily extends Family {
   premiumUntil?: string;
 }
 
+interface StoredUserPreferences {
+  weightUnit?: 'kg' | 'lbs';
+  sugarUnit?: 'mg/dL' | 'mmol/L';
+  defaultVitalTab?: 'bp' | 'sugar' | 'weight';
+  voiceInputEnabled?: boolean;
+  reducedMotion?: boolean;
+  redZoneAlertsEnabled?: boolean;
+  confirmUnusualReadings?: boolean;
+  reminderMorning?: string;
+  reminderEvening?: string;
+}
+
 interface StoredUser extends User {
   passwordHash?: string;
+  googleId?: string;
+  preferences?: StoredUserPreferences;
+  resetOtpHash?: string;
+  resetOtpExpires?: number;
+  resetOtpAttempts?: number;
+  resetOtpLastSentAt?: number;
 }
 
 // In-memory data store with seed health data
-const families: ExtendedFamily[] = [
+let families: ExtendedFamily[] = [
   {
     ...INITIAL_FAMILY,
   },
 ];
 
-const users: StoredUser[] = INITIAL_USERS.map((u) => ({
+let users: StoredUser[] = INITIAL_USERS.map((u) => ({
   ...u,
   passwordHash: 'password123',
 }));
+const deletedUserIds = new Set<string>();
 
 let members: Member[] = [...INITIAL_MEMBERS];
 let readings: Reading[] = [];
 let medicines: Medicine[] = [...INITIAL_MEDICINES];
 let appointments: Appointment[] = [...INITIAL_APPOINTMENTS];
 let alerts: FamilyAlert[] = [];
+
+const TEST_CONSULT_EMAIL = 'rakesh@sharma.in';
+interface ConsultWaitlistEntry {
+  userId: string;
+  familyId: string;
+  email: string;
+  memberCount: number;
+  createdAt: string;
+}
+const consultWaitlist: ConsultWaitlistEntry[] = [];
+const onboardedDoctors: any[] = [];
+const SAMPLE_TEST_DOCTORS = [
+  {
+    id: 'doc_anjali_mehta',
+    externalDoctorId: 'ext_doc_anjali_mehta',
+    sourceSystem: 'test_sandbox',
+    name: 'Dr. Anjali Mehta',
+    specialty: 'General Physician',
+    qualification: 'MD, Internal Medicine',
+    nmcRegistrationNo: 'NMC-UP-48219',
+    hospitalAffiliation: 'Medanta Family Care Clinic, Lucknow',
+    bio: 'Specializes in preventive chronic care, hypertension titration, senior wellness reviews, and safe Jan Aushadhi generic substitutions.',
+    experienceYears: 14,
+    languages: ['English', 'Hindi'],
+    rating: 4.9,
+    consultCount: 1420,
+    feeInr: 299,
+    isOnlineNow: true,
+    nextSlotLabel: 'Today, 5:15 PM (In 20 mins)',
+    availableSlots: [
+      { slotId: 'anjali_1', label: 'Today, 5:15 PM (In 20 mins)', isAvailable: true },
+      { slotId: 'anjali_2', label: 'Today, 6:00 PM', isAvailable: true },
+      { slotId: 'anjali_3', label: 'Today, 7:15 PM', isAvailable: true },
+      { slotId: 'anjali_4', label: 'Tomorrow, 10:00 AM', isAvailable: true },
+    ],
+    avatarUrl: '',
+    isVerified: true,
+    active: true,
+    gender: 'female',
+  },
+  {
+    id: 'doc_rajesh_nair',
+    externalDoctorId: 'ext_doc_rajesh_nair',
+    sourceSystem: 'test_sandbox',
+    name: 'Dr. Rajesh Nair',
+    specialty: 'Diabetologist',
+    qualification: 'MD, Endocrinology & Diabetes',
+    nmcRegistrationNo: 'NMC-KL-31904',
+    hospitalAffiliation: 'Apollo Sugar & Metabolic Centre',
+    bio: 'Focuses on Type-2 diabetes reversal plans, fasting & post-meal glucose stabilization, Indian meal adjustments, and insulin/oral dosage optimization.',
+    experienceYears: 16,
+    languages: ['English', 'Hindi', 'Malayalam'],
+    rating: 4.8,
+    consultCount: 980,
+    feeInr: 349,
+    isOnlineNow: true,
+    nextSlotLabel: 'Online Now • Instant Queue',
+    availableSlots: [
+      { slotId: 'rajesh_1', label: 'Online Now • Instant Queue', isAvailable: true },
+      { slotId: 'rajesh_2', label: 'Today, 5:45 PM', isAvailable: true },
+      { slotId: 'rajesh_3', label: 'Today, 6:30 PM', isAvailable: true },
+      { slotId: 'rajesh_4', label: 'Tomorrow, 9:30 AM', isAvailable: true },
+    ],
+    avatarUrl: '',
+    isVerified: true,
+    active: true,
+    gender: 'male',
+  },
+  {
+    id: 'doc_priya_sharma',
+    externalDoctorId: 'ext_doc_priya_sharma',
+    sourceSystem: 'test_sandbox',
+    name: 'Dr. Priya Sharma',
+    specialty: 'Cardiologist',
+    qualification: 'DM, Cardiology (AIIMS)',
+    nmcRegistrationNo: 'NMC-DL-55102',
+    hospitalAffiliation: 'Max Heart & Vascular Institute',
+    bio: 'Senior preventive cardiologist managing stubborn blood pressure trends, lipid control, pulse irregularities, and long-term elder heart protection.',
+    experienceYears: 12,
+    languages: ['English', 'Hindi'],
+    rating: 4.9,
+    consultCount: 1180,
+    feeInr: 499,
+    isOnlineNow: false,
+    nextSlotLabel: 'Tomorrow, 10:30 AM',
+    availableSlots: [
+      { slotId: 'priya_1', label: 'Tomorrow, 10:30 AM', isAvailable: true },
+      { slotId: 'priya_2', label: 'Tomorrow, 12:00 PM', isAvailable: true },
+      { slotId: 'priya_3', label: 'Tomorrow, 4:30 PM', isAvailable: true },
+      { slotId: 'priya_4', label: 'Day After, 11:00 AM', isAvailable: true },
+    ],
+    avatarUrl: '',
+    isVerified: true,
+    active: true,
+    gender: 'female',
+  },
+];
 
 const JWT_SECRET = process.env.JWT_SECRET || 'meditree_secure_secret_key_2026';
 
@@ -96,7 +212,166 @@ function userPayload(user: StoredUser) {
     memberId: user.memberId,
     onboardingCompleted: user.onboardingCompleted ?? true,
     avatarUrl: user.avatarUrl,
+    hasPassword: Boolean(user.passwordHash),
+    preferences: user.preferences || {},
   };
+}
+
+// --- Password Reset OTP & Security Helpers ---
+const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+const OTP_RESEND_COOLDOWN_MS = 45 * 1000; // 45 seconds
+const OTP_MAX_ATTEMPTS = 5;
+const GENERIC_FORGOT_MESSAGE =
+  'If an account exists for this email, a 6-digit verification code has been sent.';
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function hashOtp(otp: string): string {
+  return crypto.createHash('sha256').update(String(otp)).digest('hex');
+}
+
+function safeCompareHex(a?: string, b?: string): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
+    return false;
+  }
+  const bufA = Buffer.from(a, 'hex');
+  const bufB = Buffer.from(b, 'hex');
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function hashPasswordScrypt(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyPasswordScrypt(password: string, storedHash: string): boolean {
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, keyHex] = parts;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const storedBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, storedBuf);
+}
+
+function escapeHtml(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function createIpRateLimiter(maxRequests: number, windowMs: number) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0].trim()
+        : req.ip) || 'unknown';
+    const now = Date.now();
+    const entry = hits.get(ip);
+    if (!entry || now > entry.resetAt) {
+      hits.set(ip, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    if (entry.count >= maxRequests) {
+      return res.status(429).json({
+        message: 'Too many password reset requests from this device. Please try again in 15 minutes.',
+      });
+    }
+    entry.count += 1;
+    next();
+  };
+}
+
+async function sendResendEmail(payload: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  devLogLabel?: string;
+}) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM || 'pehleCURE <onboarding@resend.dev>';
+
+  if (!apiKey) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[pehleCURE Email Fallback] To: ${payload.to} | ${payload.subject} ${payload.devLogLabel || ''}`);
+    }
+    return { delivered: false, fallback: true };
+  }
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [payload.to],
+        subject: payload.subject,
+        html: payload.html,
+        text: payload.text,
+      }),
+    });
+    if (!response.ok) {
+      console.error('[pehleCURE Email] Resend API returned', response.status);
+      return { delivered: false };
+    }
+    return { delivered: true };
+  } catch (err: any) {
+    console.error('[pehleCURE Email] Network error:', err?.message || err);
+    return { delivered: false };
+  }
+}
+
+function buildResetOtpHtml(name: string, otp: string): string {
+  const safeName = escapeHtml(name || 'there');
+  const safeOtp = escapeHtml(otp);
+  return `<!DOCTYPE html>
+<html lang="en"><body style="margin:0;padding:24px;background:#F2F2F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0E1B2C;">
+  <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:20px;overflow:hidden;border:1px solid #E2E8F0;">
+    <div style="background:#0E1B2C;padding:24px 28px;border-bottom:4px solid #14B8A6;">
+      <span style="font-size:20px;font-weight:800;color:#FFFFFF;">pehle<span style="color:#14B8A6;">CURE</span></span>
+    </div>
+    <div style="padding:28px;">
+      <h1 style="margin:0 0 10px;font-size:20px;color:#0E1B2C;">Your password reset code</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#475569;">Hi ${safeName}, enter this 6-digit verification code in pehleCURE to set a new password:</p>
+      <div style="background:#F2F2F7;border:2px solid #14B8A6;border-radius:16px;padding:18px;text-align:center;margin-bottom:20px;">
+        <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#0E1B2C;font-family:monospace;">${safeOtp}</div>
+      </div>
+      <div style="background:#FFF7ED;border-left:4px solid #FF6B2B;border-radius:8px;padding:12px 14px;margin-bottom:18px;font-size:13px;color:#9A3412;">
+        <strong>Expires in 10 minutes.</strong> Never share this code with anyone.
+      </div>
+      <p style="margin:0;font-size:13px;color:#64748B;">If you didn't request this, you can safely ignore this email.</p>
+    </div>
+  </div>
+</body></html>`;
+}
+
+function buildPasswordChangedHtml(name: string, timestamp: string): string {
+  const safeName = escapeHtml(name || 'there');
+  const safeTime = escapeHtml(timestamp);
+  return `<!DOCTYPE html>
+<html lang="en"><body style="margin:0;padding:24px;background:#F2F2F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0E1B2C;">
+  <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:20px;overflow:hidden;border:1px solid #E2E8F0;">
+    <div style="background:#0E1B2C;padding:24px 28px;border-bottom:4px solid #14B8A6;">
+      <span style="font-size:20px;font-weight:800;color:#FFFFFF;">pehle<span style="color:#14B8A6;">CURE</span></span>
+    </div>
+    <div style="padding:28px;">
+      <h1 style="margin:0 0 10px;font-size:20px;color:#0E1B2C;">Your password was updated</h1>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#475569;">Hi ${safeName}, your pehleCURE account password was successfully changed on <strong>${safeTime}</strong>.</p>
+      <div style="background:#FFF7ED;border-left:4px solid #FF6B2B;border-radius:8px;padding:12px 14px;font-size:13px;color:#9A3412;">
+        If you did not make this change, reset your password immediately or contact your Family Manager.
+      </div>
+    </div>
+  </div>
+</body></html>`;
 }
 
 function authMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
@@ -108,6 +383,9 @@ function authMiddleware(req: express.Request, res: express.Response, next: expre
   const decoded = verifyToken(token);
   if (!decoded) {
     return res.status(401).json({ message: 'Session expired, please log in again' });
+  }
+  if (deletedUserIds.has(decoded.id)) {
+    return res.status(401).json({ message: 'Account no longer exists' });
   }
   let user = users.find((u) => u.id === decoded.id);
   if (!user) {
@@ -142,15 +420,186 @@ async function startServer() {
 
   // Auth Routes
   app.post('/api/auth/login', (req, res) => {
-    const { email } = req.body;
-    if (!email) {
+    const { email, password } = req.body;
+    if (!email || typeof email !== 'string') {
       return res.status(400).json({ message: 'Email is required' });
     }
-    const user = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
+    const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
     if (!user) {
       return res.status(400).json({ message: 'Wrong email or password' });
     }
+    if (user.passwordHash && user.passwordHash.startsWith('scrypt$')) {
+      if (typeof password !== 'string' || !verifyPasswordScrypt(password, user.passwordHash)) {
+        return res.status(400).json({ message: 'Wrong email or password' });
+      }
+    }
     res.json({ token: signToken(user.id), user: userPayload(user) });
+  });
+
+  const forgotPasswordLimiter = createIpRateLimiter(5, 15 * 60 * 1000);
+  const verifyResetOtpLimiter = createIpRateLimiter(5, 15 * 60 * 1000);
+  const resetPasswordLimiter = createIpRateLimiter(5, 15 * 60 * 1000);
+
+  app.post('/api/auth/forgot-password', forgotPasswordLimiter, async (req, res) => {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!rawEmail || !EMAIL_REGEX.test(rawEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid email address.' });
+    }
+
+    const isPreviewDemoEmailMode = !process.env.RESEND_API_KEY && process.env.NODE_ENV !== 'production';
+    const user = users.find((u) => u.email.toLowerCase() === rawEmail);
+
+    if (!user) {
+      return res.json({
+        message: GENERIC_FORGOT_MESSAGE,
+        ...(isPreviewDemoEmailMode ? { demoMode: true, demoOtp: '123456' } : {}),
+      });
+    }
+
+    const now = Date.now();
+    if (user.resetOtpLastSentAt && now - user.resetOtpLastSentAt < OTP_RESEND_COOLDOWN_MS) {
+      return res.json({
+        message: GENERIC_FORGOT_MESSAGE,
+        ...(isPreviewDemoEmailMode ? { demoMode: true, demoOtp: '123456' } : {}),
+      });
+    }
+
+    const otp = isPreviewDemoEmailMode
+      ? '123456'
+      : String(crypto.randomInt(100000, 1000000));
+
+    user.resetOtpHash = hashOtp(otp);
+    user.resetOtpExpires = now + OTP_EXPIRY_MS;
+    user.resetOtpAttempts = 0;
+    user.resetOtpLastSentAt = now;
+
+    await sendResendEmail({
+      to: user.email,
+      subject: `${otp} is your pehleCURE password reset code`,
+      html: buildResetOtpHtml(user.name, otp),
+      text: `Hi ${user.name || 'there'}, your pehleCURE verification code is ${otp}. It expires in 10 minutes.`,
+      devLogLabel: `| OTP: ${otp}`,
+    });
+
+    return res.json({
+      message: GENERIC_FORGOT_MESSAGE,
+      ...(isPreviewDemoEmailMode ? { demoMode: true, demoOtp: '123456' } : {}),
+    });
+  });
+
+  app.post('/api/auth/verify-reset-otp', verifyResetOtpLimiter, (req, res) => {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+
+    if (!rawEmail || !EMAIL_REGEX.test(rawEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid email address.' });
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ message: 'Verification code must be exactly 6 digits.' });
+    }
+
+    const user = users.find((u) => u.email.toLowerCase() === rawEmail);
+    if (!user || !user.resetOtpHash || !user.resetOtpExpires) {
+      return res.status(400).json({ message: 'Invalid or expired verification code. Please request a new code.' });
+    }
+
+    if (Date.now() > user.resetOtpExpires) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpires = undefined;
+      user.resetOtpAttempts = 0;
+      return res.status(400).json({ message: 'This verification code has expired. Please request a new code.' });
+    }
+
+    if ((user.resetOtpAttempts || 0) >= OTP_MAX_ATTEMPTS) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpires = undefined;
+      return res.status(400).json({ message: 'Too many incorrect attempts. Please request a new verification code.' });
+    }
+
+    const isMatch = safeCompareHex(user.resetOtpHash, hashOtp(otp));
+    if (!isMatch) {
+      const nextAttempts = (user.resetOtpAttempts || 0) + 1;
+      user.resetOtpAttempts = nextAttempts;
+      if (nextAttempts >= OTP_MAX_ATTEMPTS) {
+        user.resetOtpHash = undefined;
+        user.resetOtpExpires = undefined;
+        return res.status(400).json({ message: 'Too many incorrect attempts. Please request a new verification code.' });
+      }
+      const remaining = OTP_MAX_ATTEMPTS - nextAttempts;
+      return res.status(400).json({
+        message: `Incorrect verification code. ${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} remaining.`,
+      });
+    }
+
+    return res.json({ valid: true, message: 'Code verified.' });
+  });
+
+  app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+    if (!rawEmail || !EMAIL_REGEX.test(rawEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid email address.' });
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ message: 'Verification code must be exactly 6 digits.' });
+    }
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters long.' });
+    }
+
+    const user = users.find((u) => u.email.toLowerCase() === rawEmail);
+    if (!user || !user.resetOtpHash || !user.resetOtpExpires) {
+      return res.status(400).json({ message: 'Invalid or expired verification code. Please request a new code.' });
+    }
+
+    if (Date.now() > user.resetOtpExpires) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpires = undefined;
+      user.resetOtpAttempts = 0;
+      return res.status(400).json({ message: 'This verification code has expired. Please request a new code.' });
+    }
+
+    if ((user.resetOtpAttempts || 0) >= OTP_MAX_ATTEMPTS) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpires = undefined;
+      return res.status(400).json({ message: 'Too many incorrect attempts. Please request a new verification code.' });
+    }
+
+    const isMatch = safeCompareHex(user.resetOtpHash, hashOtp(otp));
+    if (!isMatch) {
+      const nextAttempts = (user.resetOtpAttempts || 0) + 1;
+      user.resetOtpAttempts = nextAttempts;
+      if (nextAttempts >= OTP_MAX_ATTEMPTS) {
+        user.resetOtpHash = undefined;
+        user.resetOtpExpires = undefined;
+        return res.status(400).json({ message: 'Too many incorrect attempts. Please request a new verification code.' });
+      }
+      return res.status(400).json({ message: 'Invalid verification code. Please check the code and try again.' });
+    }
+
+    user.passwordHash = hashPasswordScrypt(newPassword);
+    user.resetOtpHash = undefined;
+    user.resetOtpExpires = undefined;
+    user.resetOtpAttempts = 0;
+
+    const timestamp = new Date().toLocaleString('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Kolkata',
+    });
+
+    await sendResendEmail({
+      to: user.email,
+      subject: 'Your pehleCURE password was changed',
+      html: buildPasswordChangedHtml(user.name, `${timestamp} IST`),
+      text: `Hi ${user.name || 'there'}, your pehleCURE password was successfully changed on ${timestamp} IST.`,
+    });
+
+    return res.json({
+      message: 'Password updated successfully. You can now sign in.',
+    });
   });
 
   app.post('/api/auth/register-manager', (req, res) => {
@@ -187,10 +636,12 @@ async function startServer() {
     };
     members.push(newMember);
 
+    const rawPassword = typeof req.body.password === 'string' ? req.body.password : '';
     const newUser: StoredUser = {
       id: userId,
       name,
       email,
+      passwordHash: rawPassword ? hashPasswordScrypt(rawPassword) : undefined,
       role: 'manager',
       familyId,
       memberId,
@@ -206,14 +657,43 @@ async function startServer() {
   });
 
   app.post('/api/auth/join', (req, res) => {
-    const { name, email, inviteCode } = req.body;
-    const fam = families.find(
-      (f) => f.inviteCode.toUpperCase() === (inviteCode || '').trim().toUpperCase()
-    );
+    const { name, email, password, inviteCode, gender, dob, relation } = req.body || {};
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const cleanCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
+    const cleanRelation = typeof relation === 'string' ? relation.trim() : '';
+
+    if (!cleanName || !cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid name and email address.' });
+    }
+    if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
+    }
+    if (!cleanCode || cleanCode.length < 6) {
+      return res.status(400).json({ message: 'Please enter the full 6-character invite code.' });
+    }
+    if (gender !== 'male' && gender !== 'female' && gender !== 'other') {
+      return res.status(400).json({ message: 'Please select a valid gender.' });
+    }
+    if (!cleanRelation || cleanRelation.length > 60) {
+      return res.status(400).json({ message: 'Please specify your relation to the family.' });
+    }
+    const cleanDob = typeof dob === 'string' ? dob.trim() : '';
+    const parsedDob = cleanDob ? new Date(cleanDob) : null;
+    if (
+      !parsedDob ||
+      Number.isNaN(parsedDob.getTime()) ||
+      parsedDob > new Date() ||
+      parsedDob.getFullYear() < 1900
+    ) {
+      return res.status(400).json({ message: 'Please enter a valid date of birth.' });
+    }
+
+    const fam = families.find((f) => f.inviteCode.toUpperCase() === cleanCode);
     if (!fam) {
       return res.status(400).json({ message: 'Invalid invite code' });
     }
-    if (users.find((u) => u.email.toLowerCase() === (email || '').toLowerCase())) {
+    if (users.find((u) => u.email.toLowerCase() === cleanEmail)) {
       return res.status(400).json({ message: 'Email already used' });
     }
     const userId = 'u_' + Date.now();
@@ -224,9 +704,10 @@ async function startServer() {
       familyId: fam.id,
       userUid: userId,
       userId,
-      name: name || 'Family Member',
-      relation: 'Family Member',
-      gender: 'other',
+      name: cleanName,
+      relation: cleanRelation,
+      gender,
+      dob: cleanDob,
       conditions: [],
       hasLogin: true,
     };
@@ -234,8 +715,9 @@ async function startServer() {
 
     const newUser: StoredUser = {
       id: userId,
-      name: name || 'Family Member',
-      email: email || `member_${Date.now()}@sharma.in`,
+      name: cleanName,
+      email: cleanEmail,
+      passwordHash: hashPasswordScrypt(password),
       role: 'member',
       familyId: fam.id,
       memberId,
@@ -303,11 +785,222 @@ async function startServer() {
     res.json({ user: userPayload(user) });
   });
 
+  const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+  app.put('/api/auth/preferences', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const body = req.body || {};
+    const nextPrefs: StoredUserPreferences = { ...(user.preferences || {}) };
+
+    if (body.weightUnit === 'kg' || body.weightUnit === 'lbs') {
+      nextPrefs.weightUnit = body.weightUnit;
+    }
+    if (body.sugarUnit === 'mg/dL' || body.sugarUnit === 'mmol/L') {
+      nextPrefs.sugarUnit = body.sugarUnit;
+    }
+    if (body.defaultVitalTab === 'bp' || body.defaultVitalTab === 'sugar' || body.defaultVitalTab === 'weight') {
+      nextPrefs.defaultVitalTab = body.defaultVitalTab;
+    }
+    if (typeof body.voiceInputEnabled === 'boolean') {
+      nextPrefs.voiceInputEnabled = body.voiceInputEnabled;
+    }
+    if (typeof body.reducedMotion === 'boolean') {
+      nextPrefs.reducedMotion = body.reducedMotion;
+    }
+    if (typeof body.redZoneAlertsEnabled === 'boolean') {
+      nextPrefs.redZoneAlertsEnabled = body.redZoneAlertsEnabled;
+    }
+    if (typeof body.confirmUnusualReadings === 'boolean') {
+      nextPrefs.confirmUnusualReadings = body.confirmUnusualReadings;
+    }
+    if (typeof body.reminderMorning === 'string' && TIME_HHMM_REGEX.test(body.reminderMorning.trim())) {
+      nextPrefs.reminderMorning = body.reminderMorning.trim();
+    }
+    if (typeof body.reminderEvening === 'string' && TIME_HHMM_REGEX.test(body.reminderEvening.trim())) {
+      nextPrefs.reminderEvening = body.reminderEvening.trim();
+    }
+
+    user.preferences = nextPrefs;
+    res.json({ preferences: nextPrefs, user: userPayload(user) });
+  });
+
+  app.get('/api/auth/export-data', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const isManager = user.role === 'manager';
+    const includeFamily = isManager && req.query.scope !== 'self';
+    const fam = families.find((f) => f.id === user.familyId);
+
+    const exportedMembers = includeFamily
+      ? members.filter((m) => m.familyId === user.familyId)
+      : members.filter((m) => m.familyId === user.familyId && m.id === user.memberId);
+
+    const exportedReadings = includeFamily
+      ? readings.filter((r) => r.familyId === user.familyId)
+      : readings.filter((r) => r.familyId === user.familyId && r.memberId === user.memberId);
+
+    const exportedMedicines = includeFamily
+      ? medicines.filter((m) => m.familyId === user.familyId)
+      : medicines.filter((m) => m.familyId === user.familyId && m.memberId === user.memberId);
+
+    const exportedAppointments = includeFamily
+      ? appointments.filter((a) => a.familyId === user.familyId)
+      : appointments.filter((a) => a.familyId === user.familyId && a.memberId === user.memberId);
+
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="pehleCURE-health-data-${new Date().toISOString().slice(0, 10)}.json"`
+    );
+    res.json({
+      exportedAt: new Date().toISOString(),
+      app: 'pehleCURE',
+      scope: includeFamily ? 'family' : 'personal',
+      account: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+      family: fam ? { name: fam.name } : null,
+      profiles: exportedMembers,
+      readings: exportedReadings,
+      medicines: exportedMedicines,
+      appointments: exportedAppointments,
+    });
+  });
+
+  const deleteAccountLimiter = createIpRateLimiter(5, 15 * 60 * 1000);
+
+  app.delete('/api/auth/account', authMiddleware, deleteAccountLimiter, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const { password, confirmation } = req.body || {};
+
+    if (confirmation !== 'DELETE') {
+      return res
+        .status(400)
+        .json({ message: 'Please type DELETE to confirm permanent account deletion.' });
+    }
+
+    const isGoogleOnly = Boolean(user.googleId && !user.passwordHash);
+    if (!isGoogleOnly && user.passwordHash) {
+      if (typeof password !== 'string' || !password) {
+        return res
+          .status(400)
+          .json({ message: 'Please enter your current password to confirm account deletion.' });
+      }
+      let valid = false;
+      if (user.passwordHash.startsWith('scrypt$')) {
+        valid = verifyPasswordScrypt(password, user.passwordHash);
+      } else {
+        const a = Buffer.from(password, 'utf8');
+        const b = Buffer.from(user.passwordHash, 'utf8');
+        valid = a.length === b.length && crypto.timingSafeEqual(a, b);
+      }
+      if (!valid) {
+        return res
+          .status(400)
+          .json({ message: 'Incorrect password. Account deletion was cancelled.' });
+      }
+    }
+
+    if (user.role === 'manager') {
+      const famId = user.familyId;
+      users.filter((u) => u.familyId === famId).forEach((u) => deletedUserIds.add(u.id));
+      readings = readings.filter((r) => r.familyId !== famId);
+      medicines = medicines.filter((m) => m.familyId !== famId);
+      appointments = appointments.filter((a) => a.familyId !== famId);
+      alerts = alerts.filter((a) => a.familyId !== famId);
+      members = members.filter((m) => m.familyId !== famId);
+      users = users.filter((u) => u.familyId !== famId);
+      families = families.filter((f) => f.id !== famId);
+    } else {
+      const targetMemberId = user.memberId;
+      deletedUserIds.add(user.id);
+      readings = readings.filter(
+        (r) => !(r.familyId === user.familyId && r.memberId === targetMemberId)
+      );
+      medicines = medicines.filter(
+        (m) => !(m.familyId === user.familyId && m.memberId === targetMemberId)
+      );
+      appointments = appointments.filter(
+        (a) => !(a.familyId === user.familyId && a.memberId === targetMemberId)
+      );
+      alerts = alerts.filter(
+        (a) => !(a.familyId === user.familyId && a.memberId === targetMemberId)
+      );
+      members = members.filter((m) => m.id !== targetMemberId);
+      users = users.filter((u) => u.id !== user.id);
+    }
+
+    return res.status(200).json({ deleted: true });
+  });
+
   // Family Routes
   app.get('/api/family', authMiddleware, (req, res) => {
     const user = (req as any).user as StoredUser;
     const fam = families.find((f) => f.id === user.familyId) || families[0];
     res.json(fam);
+  });
+
+  app.get('/api/family/tree-overview', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const fam = families.find((f) => f.id === user.familyId) || families[0];
+    const famMembers = members.filter((m) => m.familyId === user.familyId);
+    const managerUsers = users.filter((u) => u.familyId === user.familyId && u.role === 'manager');
+    const managerUserIds = new Set(managerUsers.map((u) => u.id));
+    const managerMemberIds = new Set(managerUsers.map((u) => u.memberId).filter(Boolean));
+    if (fam?.managerUid) managerUserIds.add(fam.managerUid);
+
+    const computeAgeGroup = (dob?: string): 'senior' | 'adult' | 'young' | 'child' | 'unknown' => {
+      if (!dob) return 'unknown';
+      const yearMatch = dob.match(/\b(19\d{2}|20\d{2})\b/);
+      if (!yearMatch) return 'unknown';
+      const age = new Date().getFullYear() - parseInt(yearMatch[1], 10);
+      if (age < 0 || age > 120) return 'unknown';
+      if (age >= 60) return 'senior';
+      if (age >= 38) return 'adult';
+      if (age >= 15) return 'young';
+      return 'child';
+    };
+
+    const mapStatus = (
+      status?: string
+    ): 'optimal' | 'watch' | 'critical' | 'awaiting' => {
+      if (status === 'red') return 'critical';
+      if (status === 'amber' || status === 'yellow') return 'watch';
+      if (status === 'green') return 'optimal';
+      return 'awaiting';
+    };
+
+    const overviewMembers = famMembers.map((m) => {
+      const memberReadings = readings
+        .filter((r) => r.familyId === user.familyId && r.memberId === m.id)
+        .sort((a, b) => new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime());
+      const latest = memberReadings[0];
+      const isMemberManager =
+        managerMemberIds.has(m.id) ||
+        Boolean(m.userId && managerUserIds.has(m.userId)) ||
+        Boolean(m.userUid && managerUserIds.has(m.userUid));
+      const isSelf = Boolean(user.memberId && m.id === user.memberId);
+
+      return {
+        _id: m.id,
+        id: m.id,
+        name: m.name,
+        relation: m.relation || 'Family Member',
+        gender: m.gender || 'other',
+        ageGroup: computeAgeGroup(m.dob),
+        isManager: isMemberManager,
+        isSelf,
+        overviewStatus: mapStatus(latest?.status),
+        lastActiveAt: latest?.takenAt || null,
+      };
+    });
+
+    res.json({
+      familyName: fam?.name || 'My Family',
+      members: overviewMembers,
+    });
   });
 
   app.post('/api/family/regenerate-code', authMiddleware, managerOnly, (req, res) => {
@@ -381,9 +1074,11 @@ async function startServer() {
 
   app.get('/api/family/alerts', authMiddleware, (req, res) => {
     const user = (req as any).user as StoredUser;
-    const famAlerts = alerts
-      .filter((a) => a.familyId === user.familyId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    let famAlerts = alerts.filter((a) => a.familyId === user.familyId);
+    if (user.role !== 'manager') {
+      famAlerts = famAlerts.filter((a) => a.memberId === user.memberId);
+    }
+    famAlerts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     res.json(famAlerts);
   });
 
@@ -396,8 +1091,13 @@ async function startServer() {
   app.get('/api/readings', authMiddleware, (req, res) => {
     const user = (req as any).user as StoredUser;
     const { memberId, type, days } = req.query;
+    if (user.role !== 'manager' && memberId && typeof memberId === 'string' && memberId !== user.memberId) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
     let list = readings.filter((r) => r.familyId === user.familyId);
-    if (memberId && typeof memberId === 'string') {
+    if (user.role !== 'manager') {
+      list = list.filter((r) => r.memberId === user.memberId);
+    } else if (memberId && typeof memberId === 'string') {
       list = list.filter((r) => r.memberId === memberId);
     }
     if (type && typeof type === 'string') {
@@ -546,8 +1246,18 @@ async function startServer() {
   // Medicines Routes
   app.get('/api/medicines', authMiddleware, (req, res) => {
     const user = (req as any).user as StoredUser;
+    if (
+      user.role !== 'manager' &&
+      req.query.memberId &&
+      typeof req.query.memberId === 'string' &&
+      req.query.memberId !== user.memberId
+    ) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
     let list = medicines.filter((m) => m.familyId === user.familyId);
-    if (req.query.memberId && typeof req.query.memberId === 'string') {
+    if (user.role !== 'manager') {
+      list = list.filter((m) => m.memberId === user.memberId);
+    } else if (req.query.memberId && typeof req.query.memberId === 'string') {
       list = list.filter((m) => m.memberId === req.query.memberId);
     }
     res.json(list);
@@ -588,8 +1298,18 @@ async function startServer() {
   // Appointments Routes
   app.get('/api/appointments', authMiddleware, (req, res) => {
     const user = (req as any).user as StoredUser;
+    if (
+      user.role !== 'manager' &&
+      req.query.memberId &&
+      typeof req.query.memberId === 'string' &&
+      req.query.memberId !== user.memberId
+    ) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
     let list = appointments.filter((a) => a.familyId === user.familyId);
-    if (req.query.memberId && typeof req.query.memberId === 'string') {
+    if (user.role !== 'manager') {
+      list = list.filter((a) => a.memberId === user.memberId);
+    } else if (req.query.memberId && typeof req.query.memberId === 'string') {
       list = list.filter((a) => a.memberId === req.query.memberId);
     }
     res.json(list);
@@ -597,18 +1317,266 @@ async function startServer() {
 
   app.post('/api/appointments', authMiddleware, (req, res) => {
     const user = (req as any).user as StoredUser;
+    const body = req.body || {};
+
+    let targetMemberId =
+      typeof body.memberId === 'string' && body.memberId.trim()
+        ? body.memberId.trim()
+        : user.memberId;
+
+    if (user.role !== 'manager') {
+      if (targetMemberId !== user.memberId) {
+        return res
+          .status(403)
+          .json({ message: 'Members can only book consultations for their own profile.' });
+      }
+      targetMemberId = user.memberId;
+    } else {
+      const targetMember = members.find(
+        (m) => m.id === targetMemberId && m.familyId === user.familyId
+      );
+      if (!targetMember) {
+        return res.status(404).json({ message: 'Selected family member was not found.' });
+      }
+    }
+
+    const doctorName = String(body.doctorName || body.doctor || '').trim().slice(0, 120);
+    if (!doctorName) {
+      return res.status(400).json({ message: 'Doctor name is required.' });
+    }
+
+    const allowedStatuses = ['scheduled', 'live', 'completed', 'cancelled'] as const;
+    const status = allowedStatuses.includes(body.status) ? body.status : 'scheduled';
+    const roomCode = `PC-${crypto.randomBytes(3).toString('hex').toUpperCase()}-${crypto
+      .randomBytes(2)
+      .toString('hex')
+      .toUpperCase()}`;
+
     const newApp: Appointment = {
-      ...req.body,
-      id: 'app_' + Date.now(),
+      id: 'app_' + Date.now() + '_' + crypto.randomBytes(2).toString('hex'),
       familyId: user.familyId,
+      memberId: targetMemberId,
+      doctorId: typeof body.doctorId === 'string' ? body.doctorId.trim().slice(0, 80) : undefined,
+      doctorName,
+      specialty: typeof body.specialty === 'string' ? body.specialty.trim().slice(0, 80) : '',
+      clinic:
+        typeof body.clinic === 'string'
+          ? body.clinic.trim().slice(0, 120)
+          : typeof body.place === 'string'
+          ? body.place.trim().slice(0, 120)
+          : '',
+      date:
+        typeof body.date === 'string' && body.date.trim()
+          ? body.date.trim().slice(0, 40)
+          : new Date().toISOString().split('T')[0],
+      time: typeof body.time === 'string' ? body.time.trim().slice(0, 40) : '',
+      notes:
+        typeof body.notes === 'string'
+          ? body.notes.trim().slice(0, 500)
+          : typeof body.note === 'string'
+          ? body.note.trim().slice(0, 500)
+          : '',
+      feeInr:
+        typeof body.feeInr === 'number' && Number.isFinite(body.feeInr) && body.feeInr >= 0
+          ? body.feeInr
+          : undefined,
+      autoShareSummary:
+        body.autoShareSummary !== undefined ? Boolean(body.autoShareSummary) : true,
+      askGenericSwitch:
+        body.askGenericSwitch !== undefined ? Boolean(body.askGenericSwitch) : false,
+      status,
+      meetingRoomCode: roomCode,
+      createdAt: new Date().toISOString(),
     };
-    appointments.push(newApp);
+    appointments.unshift(newApp);
     res.status(201).json(newApp);
   });
 
   app.delete('/api/appointments/:id', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const existing = appointments.find((a) => a.id === req.params.id && a.familyId === user.familyId);
+    if (!existing) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+    if (user.role !== 'manager' && existing.memberId !== user.memberId) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
     appointments = appointments.filter((a) => a.id !== req.params.id);
     res.json({ message: 'Deleted' });
+  });
+
+  // Doctor Consult Routes
+  app.get('/api/consult/doctors', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const userEmail = String(user.email || '').toLowerCase().trim();
+    const earlyAccessJoined = consultWaitlist.some((w) => w.userId === user.id);
+
+    const activeRealDoctors = onboardedDoctors.filter((d) => d.active && d.isVerified);
+    if (activeRealDoctors.length > 0) {
+      return res.json({
+        doctors: activeRealDoctors,
+        comingSoon: false,
+        earlyAccessJoined,
+      });
+    }
+
+    if (userEmail === TEST_CONSULT_EMAIL) {
+      return res.json({
+        doctors: SAMPLE_TEST_DOCTORS,
+        comingSoon: false,
+        earlyAccessJoined,
+      });
+    }
+
+    return res.json({
+      doctors: [],
+      comingSoon: true,
+      earlyAccessJoined,
+    });
+  });
+
+  app.post('/api/consult/early-access', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const existing = consultWaitlist.find((w) => w.userId === user.id);
+    if (existing) {
+      return res.status(200).json({
+        joined: true,
+        alreadyJoined: true,
+        message: "You're already on the priority early-access list!",
+      });
+    }
+
+    const memberCount = Math.max(
+      1,
+      members.filter((m) => m.familyId === user.familyId).length
+    );
+
+    consultWaitlist.push({
+      userId: user.id,
+      familyId: user.familyId,
+      email: String(user.email || '').toLowerCase().trim(),
+      memberCount,
+      createdAt: new Date().toISOString(),
+    });
+
+    return res.status(201).json({
+      joined: true,
+      alreadyJoined: false,
+      message: "You're on the Early Access List — We'll notify you first",
+    });
+  });
+
+  app.get('/api/consult/doctors/:id', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const userEmail = String(user.email || '').toLowerCase().trim();
+    const activeRealDoctors = onboardedDoctors.filter((d) => d.active && d.isVerified);
+    const pool =
+      activeRealDoctors.length > 0
+        ? activeRealDoctors
+        : userEmail === TEST_CONSULT_EMAIL
+        ? SAMPLE_TEST_DOCTORS
+        : [];
+    const doctor = pool.find(
+      (d) => d.id === req.params.id || d.externalDoctorId === req.params.id
+    );
+    if (!doctor) {
+      return res.status(404).json({ message: 'Doctor not found.' });
+    }
+    return res.json({ doctor });
+  });
+
+  app.post('/api/consult/bookings', authMiddleware, (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const body = req.body || {};
+
+    let targetMemberId =
+      typeof body.memberId === 'string' && body.memberId.trim()
+        ? body.memberId.trim()
+        : user.memberId;
+
+    if (user.role !== 'manager') {
+      if (targetMemberId !== user.memberId) {
+        return res
+          .status(403)
+          .json({ message: 'Members can only book consultations for their own profile.' });
+      }
+      targetMemberId = user.memberId;
+    } else {
+      const targetMember = members.find(
+        (m) => m.id === targetMemberId && m.familyId === user.familyId
+      );
+      if (!targetMember) {
+        return res.status(404).json({ message: 'Selected family member was not found.' });
+      }
+    }
+
+    const userEmail = String(user.email || '').toLowerCase().trim();
+    const activeRealDoctors = onboardedDoctors.filter((d) => d.active && d.isVerified);
+    const pool =
+      activeRealDoctors.length > 0
+        ? activeRealDoctors
+        : userEmail === TEST_CONSULT_EMAIL
+        ? SAMPLE_TEST_DOCTORS
+        : [];
+
+    const doctor = pool.find(
+      (d) => d.id === body.doctorId || d.externalDoctorId === body.doctorId
+    );
+    if (!doctor) {
+      return res.status(404).json({ message: 'Selected doctor is currently unavailable.' });
+    }
+
+    const matchedSlot = doctor.availableSlots?.find((s: any) => s.slotId === body.slotId);
+    const slotLabel =
+      matchedSlot?.label ||
+      (typeof body.slotLabel === 'string' && body.slotLabel.trim()
+        ? body.slotLabel.trim().slice(0, 80)
+        : doctor.nextSlotLabel);
+
+    const roomCode = `PC-${crypto.randomBytes(3).toString('hex').toUpperCase()}-${crypto
+      .randomBytes(2)
+      .toString('hex')
+      .toUpperCase()}`;
+    const consultationCode = `CONS-${Date.now().toString(36).toUpperCase()}-${crypto
+      .randomBytes(2)
+      .toString('hex')
+      .toUpperCase()}`;
+
+    const newApp: Appointment = {
+      id: 'app_' + Date.now() + '_' + crypto.randomBytes(2).toString('hex'),
+      familyId: user.familyId,
+      memberId: targetMemberId,
+      doctorId: doctor.id,
+      doctorName: doctor.name,
+      specialty: doctor.specialty,
+      clinic: doctor.hospitalAffiliation || 'pehleCURE Video Consult',
+      date:
+        typeof body.date === 'string' && body.date.trim()
+          ? body.date.trim().slice(0, 40)
+          : new Date().toISOString().split('T')[0],
+      time: slotLabel,
+      notes: typeof body.notes === 'string' ? body.notes.trim().slice(0, 500) : '',
+      feeInr: doctor.feeInr,
+      autoShareSummary:
+        body.autoShareSummary !== undefined ? Boolean(body.autoShareSummary) : true,
+      askGenericSwitch:
+        body.askGenericSwitch !== undefined ? Boolean(body.askGenericSwitch) : false,
+      status: doctor.isOnlineNow ? 'live' : 'scheduled',
+      meetingRoomCode: roomCode,
+      createdAt: new Date().toISOString(),
+    };
+    appointments.unshift(newApp);
+
+    return res.status(201).json({
+      consultation: {
+        ...newApp,
+        consultationCode,
+        externalDoctorId: doctor.externalDoctorId || doctor.id,
+        slotId: matchedSlot?.slotId || body.slotId || 'default_1',
+        slotLabel,
+      },
+      appointment: newApp,
+    });
   });
 
   // Payments Routes
@@ -832,6 +1800,118 @@ You MUST return ONLY a clean JSON object conforming exactly to this structure wi
         source: 'database',
       });
     }
+  });
+
+  // Anonymised Daily Diet Insight endpoint (strictly numeric/status tags ONLY; no PII sent to AI)
+  const foodInsightCache = new Map<string, { insight: string; source: 'ai' | 'deterministic'; expiresAt: number }>();
+  const VALID_FOOD_STATUSES = new Set(['green', 'amber', 'yellow', 'red', 'none']);
+  const VALID_FOOD_TRENDS = new Set(['improving', 'steady', 'rising', 'no_data']);
+
+  app.post('/api/ai/food-insight', authMiddleware, async (req, res) => {
+    const user = (req as any).user as StoredUser;
+    const body = req.body || {};
+
+    // Role-scoped member ownership check when memberId is provided
+    if (typeof body.memberId === 'string' && body.memberId.trim()) {
+      const targetId = body.memberId.trim();
+      if (user.role !== 'manager' && targetId !== user.memberId) {
+        return res
+          .status(403)
+          .json({ message: 'Members can only request diet insights for their own profile.' });
+      }
+      if (user.role === 'manager') {
+        const exists = members.some((m) => m.id === targetId && m.familyId === user.familyId);
+        if (!exists) {
+          return res.status(404).json({ message: 'Selected family member was not found.' });
+        }
+      }
+    }
+
+    const bpStatus = VALID_FOOD_STATUSES.has(body.bpStatus) ? String(body.bpStatus) : 'none';
+    const sugarStatus = VALID_FOOD_STATUSES.has(body.sugarStatus) ? String(body.sugarStatus) : 'none';
+    const trendDirection = VALID_FOOD_TRENDS.has(body.trendDirection) ? String(body.trendDirection) : 'steady';
+    const language = body.language === 'hi' ? 'hi' : 'en';
+    const cleanMetric = (v: unknown, max = 24) =>
+      typeof v === 'string' || typeof v === 'number'
+        ? String(v).replace(/[^\d./\-\sA-Za-z%()]/g, '').trim().slice(0, max)
+        : '';
+    const bpAvg = cleanMetric(body.bpAvg, 20);
+    const sugarAvg = cleanMetric(body.sugarAvg, 20);
+    const bmiCategory = cleanMetric(body.bmiCategory, 28);
+
+    const cacheKey = `${bpStatus}|${bpAvg}|${sugarStatus}|${sugarAvg}|${bmiCategory}|${trendDirection}|${language}`;
+    const cached = foodInsightCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return res.json({ insight: cached.insight, source: cached.source, cached: true });
+    }
+
+    const bpHigh = bpStatus === 'amber' || bpStatus === 'yellow' || bpStatus === 'red';
+    const sugarHigh = sugarStatus === 'amber' || sugarStatus === 'yellow' || sugarStatus === 'red';
+    const bmiHigh = /watch|high/i.test(bmiCategory);
+
+    const fallback =
+      language === 'hi'
+        ? bpHigh && sugarHigh
+          ? 'आज कम नमक और कम-GI घर के भोजन जैसे मूंग दाल खिचड़ी या ओट्स उपमा चुनें। अचार, पापड़ और मीठी चाय से बचें ताकि BP और शुगर स्थिर रहें।'
+          : bpHigh
+          ? 'हालिया BP रुझान को देखते हुए कम सोडियम वाला ताज़ा घर का खाना प्राथमिकता दें। अचार, पैकेट नमकीन और ऊपर से नमक डालने से बचें।'
+          : sugarHigh
+          ? 'भोजन से पहले एक कटोरी खीरा-टमाटर सलाद लें और चाय बिना चीनी की पिएं। फाइबर व प्रोटीन युक्त भोजन से पोस्ट-मील शुगर स्थिर रहती है।'
+          : bmiHigh
+          ? 'संतुलित मात्रा में उच्च-फाइबर भोजन जैसे दाल, हरी सब्ज़ियाँ और भुना मखाना चुनें। हल्के डिनर और नियमित सैर से ऊर्जा बनी रहती है।'
+          : 'हालिया स्वास्थ्य रुझान संतुलित दिख रहे हैं। घर के हल्के भोजन, ताज़े फल और पर्याप्त पानी की अच्छी आदत जारी रखें।'
+        : bpHigh && sugarHigh
+        ? 'Prioritize low-sodium, low-GI home meals like Moong Dal Khichdi or Oats Upma today. Skipping pickles, salted snacks, and sweetened chai supports calmer BP and steadier post-meal sugar.'
+        : bpHigh
+        ? 'With recent BP readings running slightly elevated, lean toward fresh potassium-rich home meals like lauki sabzi, dal, and plain curd. Avoid pickles, papads, and packaged salty snacks today.'
+        : sugarHigh
+        ? 'Starting meals with a cucumber-tomato salad and keeping chai unsweetened helps blunt post-meal sugar rises. Pair grains with generous dal, curd, or moong dal chilla for steady energy.'
+        : bmiHigh
+        ? 'Focus on fiber-rich, moderate-portion plates such as dal, green vegetables, and roasted makhana instead of fried snacks. Light early dinners support gentle Asian BMI balance.'
+        : 'Recent vital trends look calm and balanced. Continue enjoying home-cooked meals with dal, seasonal vegetables, fresh whole fruits, and steady hydration through the day.';
+
+    if (!ai) {
+      return res.json({ insight: fallback, source: 'deterministic' });
+    }
+
+    try {
+      const prompt = [
+        'You are a warm, practical family nutrition educator writing for an Indian household health tracker (pehleCURE).',
+        'STRICT RULES:',
+        '- Write EXACTLY 2 short, calm, practical sentences (max 42 words total).',
+        '- NEVER diagnose any condition, prescribe treatment, or mention changing medication doses.',
+        '- Mention 1-2 everyday home meal or swap ideas (e.g., dal, khichdi, oats, salad, unsweetened chai, skipping pickles/sweets).',
+        `- Output language: ${language === 'hi' ? 'Simple polite Hindi (Devanagari)' : 'Clear, warm English'}.`,
+        'Anonymised vital summary:',
+        `- Blood Pressure status: ${bpStatus}${bpAvg ? ` (avg ${bpAvg})` : ''}`,
+        `- Blood Sugar status: ${sugarStatus}${sugarAvg ? ` (avg ${sugarAvg})` : ''}`,
+        `- Asian BMI category: ${bmiCategory || 'not recorded'}`,
+        `- 7-day trend: ${trendDirection}`,
+      ].join('\n');
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+      });
+      const text = (response.text || '').replace(/\s+/g, ' ').trim();
+      if (text && text.length >= 20 && text.length <= 420) {
+        foodInsightCache.set(cacheKey, {
+          insight: text,
+          source: 'ai',
+          expiresAt: Date.now() + 10 * 60 * 1000,
+        });
+        return res.json({ insight: text, source: 'ai' });
+      }
+    } catch (aiErr: any) {
+      console.warn('[FoodInsight] Gemini temporary fallback:', aiErr?.message || aiErr);
+    }
+
+    foodInsightCache.set(cacheKey, {
+      insight: fallback,
+      source: 'deterministic',
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    });
+    return res.json({ insight: fallback, source: 'deterministic' });
   });
 
   // Mount Vite middleware in development

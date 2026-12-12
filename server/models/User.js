@@ -11,6 +11,21 @@ const userSchema = new mongoose.Schema(
     memberId: { type: mongoose.Schema.Types.ObjectId, ref: 'Member' },
     avatarUrl: { type: String },
     onboardingCompleted: { type: Boolean, default: false },
+    preferences: {
+      weightUnit: { type: String, enum: ['kg', 'lbs'], default: 'kg' },
+      sugarUnit: { type: String, enum: ['mg/dL', 'mmol/L'], default: 'mg/dL' },
+      defaultVitalTab: { type: String, enum: ['bp', 'sugar', 'weight'], default: 'bp' },
+      voiceInputEnabled: { type: Boolean, default: true },
+      reducedMotion: { type: Boolean, default: false },
+      redZoneAlertsEnabled: { type: Boolean, default: true },
+      confirmUnusualReadings: { type: Boolean, default: true },
+      reminderMorning: { type: String, default: '08:30' },
+      reminderEvening: { type: String, default: '20:30' },
+    },
+    resetOtpHash: { type: String, select: false },
+    resetOtpExpires: { type: Date, select: false },
+    resetOtpAttempts: { type: Number, default: 0, select: false },
+    resetOtpLastSentAt: { type: Date, select: false },
   },
   { timestamps: true }
 );
@@ -22,6 +37,11 @@ userSchema.set('toJSON', {
     ret.id = ret._id;
     delete ret._id;
     delete ret.__v;
+    delete ret.passwordHash;
+    delete ret.resetOtpHash;
+    delete ret.resetOtpExpires;
+    delete ret.resetOtpAttempts;
+    delete ret.resetOtpLastSentAt;
     return ret;
   },
 });

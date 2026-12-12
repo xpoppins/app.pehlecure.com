@@ -2,63 +2,108 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  /* Apple Health Light Mode Canvas & Surfaces */
+  --color-canvas: #F2F2F7;
+  --color-surface: #FFFFFF;
+  --color-ink-primary: #0E1B2C;
+  --color-ink-secondary: #64748B;
+  --color-ink-muted: #94A3B8;
+  --color-track: #E5E5EA;
+
+  /* Brand & Semantic Accents */
+  --color-medical-teal: #0D9488;
+  --color-medical-teal-bright: #14B8A6;
+  --color-medical-teal-soft: #E6F7F5;
+  --color-proactive-orange: #FF6B2B;
+  --color-proactive-orange-hover: #EA580C;
+  --color-coral-red: #EF4444;
+  --color-coral-red-soft: #FEE2E2;
+
+  /* Semantic Statuses */
+  --color-optimal-text: #047857;
+  --color-optimal-dot: #10B981;
+  --color-optimal-bg: #DCFCE7;
+  --color-watch-text: #B45309;
+  --color-watch-dot: #F59E0B;
+  --color-watch-bg: #FEF3C7;
+  --color-critical-text: #B91C1C;
+  --color-critical-dot: #EF4444;
+  --color-critical-bg: #FEE2E2;
+
+  /* Dark Mode Pure Black OLED Tokens */
+  --color-dark-canvas: #000000;
+  --color-dark-surface: #0D0D0D;
+  --color-dark-border: #222224;
+}
+
 @layer base {
   :root {
-    --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-body: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
+    --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+    --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+    --font-numeric: 'Atkinson Hyperlegible', 'Plus Jakarta Sans', -apple-system, sans-serif;
 
-    /* Warm Energetic Wellness Palette */
-    --bg-page: #FFF9F0;
+    /* Apple Health Light Mode */
+    --bg-page: #F2F2F7;
     --card-surface: #FFFFFF;
-    --midnight: #0E1B2C;
-    --midnight-surface: #17263A;
-    --midnight-light: #20334C;
-    
-    --coral: #FF6B4A;
-    --amber: #FFB020;
-    --teal: #12B5A6;
-    --teal-light: #E6F8F6;
-    
+    --chrome-surface: rgba(255, 255, 255, 0.84);
+    --hairline: rgba(15, 23, 42, 0.07);
+    --card-shadow: 0 2px 12px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+
+    --teal: #0D9488;
+    --teal-bright: #14B8A6;
+    --teal-light: #E6F7F5;
+    --orange: #FF6B2B;
+    --orange-hover: #EA580C;
+    --coral: #EF4444;
+
     --text-primary: #0E1B2C;
-    --text-secondary: #4A5B70;
-    --text-muted: #7E90A5;
+    --text-secondary: #64748B;
+    --text-muted: #94A3B8;
 
     /* Status Colors */
-    --status-good: #1FA971;
-    --status-good-bg: #E8F8F1;
-    --status-watch: #E8A317;
-    --status-watch-bg: #FEF7E6;
-    --status-doctor: #E5484D;
-    --status-doctor-bg: #FEECEE;
+    --status-good: #047857;
+    --status-good-dot: #10B981;
+    --status-good-bg: #DCFCE7;
+    --status-watch: #B45309;
+    --status-watch-dot: #F59E0B;
+    --status-watch-bg: #FEF3C7;
+    --status-doctor: #B91C1C;
+    --status-doctor-dot: #EF4444;
+    --status-doctor-bg: #FEE2E2;
 
     /* Font size scaling */
-    --base-font-size: 19px;
+    --base-font-size: 16px;
     --heading-font-size: 32px;
   }
 
-  /* Dark mode */
+  /* Pure Black OLED Dark Mode */
   .dark {
-    --bg-page: #08101A;
-    --card-surface: #0E1B2C;
-    --text-primary: #F4F6F9;
-    --text-secondary: #A0B2C6;
-    --text-muted: #6B7E93;
-    background-color: #08101A;
-    color: #F4F6F9;
+    --bg-page: #000000;
+    --card-surface: #0D0D0D;
+    --chrome-surface: rgba(0, 0, 0, 0.88);
+    --hairline: #222224;
+    --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.5);
+
+    --text-primary: #F8FAFC;
+    --text-secondary: #A1A1AA;
+    --text-muted: #71717A;
+    background-color: #000000;
+    color: #F8FAFC;
   }
 
-  /* Text size adjustments */
+  /* Elder Text Size Scaling */
   html.text-size-a {
     --base-font-size: 16px;
     font-size: 16px;
   }
   html.text-size-a-plus {
-    --base-font-size: 19px;
-    font-size: 19px;
+    --base-font-size: 18px;
+    font-size: 18px;
   }
   html.text-size-a-plus-plus {
-    --base-font-size: 22px;
-    font-size: 22px;
+    --base-font-size: 20px;
+    font-size: 20px;
   }
 
   html {
@@ -68,8 +113,8 @@
     color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
-    overflow-x: hidden;
-    max-width: 100vw;
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   h1, h2, h3, h4, .font-heading {
@@ -83,254 +128,547 @@
     color: var(--text-primary);
     background-color: var(--bg-page);
     transition: background-color 0.2s ease, color 0.2s ease;
-    overflow-x: hidden;
-    max-width: 100vw;
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  /* Disable Pull-to-Refresh Reload on Mobile Web / Touch / Installed PWA WITHOUT blocking desktop or document scrolling */
+  @media (max-width: 1023px), (pointer: coarse), (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior-y: none;
+    }
+  }
+
+  /* Native Touch / Installed PWA Selection & Gesture Guards (never locks desktop mouse scrolling) */
+  @media (max-width: 1023px) and (pointer: coarse), (display-mode: standalone) {
+    html,
+    body {
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    input,
+    textarea,
+    select,
+    [contenteditable="true"],
+    .allow-select {
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: default;
+    }
+  }
+
+  /* Re-enable full pinch-zoom & pan strictly inside ReportViewerModal */
+  [data-allow-zoom="true"] {
+    touch-action: pinch-zoom pan-x pan-y;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   *:focus-visible {
-    outline: 3px solid #FF6B4A;
-    outline-offset: 3px;
+    outline: 2.5px solid #0D9488;
+    outline-offset: 2px;
   }
 
-  /* Default input styling */
   input, select, textarea {
     color: #0E1B2C;
     background-color: #FFFFFF;
   }
 }
 
-/* Premium Card Styles */
-.card-wellness, .card-soft {
-  background-color: #FFFFFF;
-  border-radius: 26px;
-  border: 1px solid rgba(14, 27, 44, 0.08);
-  box-shadow: 0 10px 30px -4px rgba(14, 27, 44, 0.05), 0 2px 8px -2px rgba(14, 27, 44, 0.03);
-  color: #0E1B2C;
+/* Tabular clinical numbers */
+.tabular-nums,
+.font-nums {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Apple Health Elevated Card Surface */
+.card-wellness,
+.card-soft,
+.card-apple {
+  background-color: var(--card-surface);
+  border-radius: 20px;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+  color: var(--text-primary);
 }
 
 .card-hero {
-  background: linear-gradient(145deg, #0E1B2C 0%, #172A45 100%);
-  border-radius: 28px;
-  color: #FFFFFF;
-  box-shadow: 0 16px 36px -6px rgba(14, 27, 44, 0.25);
+  background-color: var(--card-surface);
+  border-radius: 20px;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+  color: var(--text-primary);
 }
 
-/* Gradient Action Button (Cult.fit style) */
+/* Frosted Translucent Chrome */
+.chrome-glass {
+  background-color: var(--chrome-surface);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Primary Proactive Orange CTA */
 .btn-action-gradient {
-  min-height: 58px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #FF6B4A 0%, #FF9028 50%, #FFB020 100%);
+  min-height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #FF6B2B 0%, #F97316 100%);
   color: #FFFFFF !important;
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: 1.1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-  box-shadow: 0 8px 24px -2px rgba(255, 107, 74, 0.35);
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
-  cursor: pointer;
-}
-
-.btn-action-gradient:active {
-  transform: scale(0.97);
-  box-shadow: 0 4px 12px rgba(255, 107, 74, 0.25);
-}
-
-.btn-teal {
-  min-height: 56px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #12B5A6 0%, #0D9688 100%);
-  color: #FFFFFF !important;
-  font-family: var(--font-heading);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  box-shadow: 0 6px 20px -2px rgba(18, 181, 166, 0.3);
-  cursor: pointer;
-}
-
-.btn-teal:active {
-  transform: scale(0.97);
-}
-
-.btn-secondary-wellness {
-  min-height: 56px;
-  border-radius: 20px;
-  background-color: #FFFFFF;
-  border: 2px solid #0E1B2C;
-  color: #0E1B2C;
   font-family: var(--font-heading);
   font-weight: 700;
   font-size: 1rem;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   width: 100%;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  box-shadow: 0 4px 14px rgba(255, 107, 43, 0.28);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, box-shadow 0.15s ease;
   cursor: pointer;
 }
 
-.btn-secondary-wellness:active {
-  transform: scale(0.97);
+.btn-action-gradient:hover {
+  background: linear-gradient(135deg, #EA580C 0%, #EA580C 100%);
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.32);
 }
 
-/* Number pad button */
-.numpad-btn {
-  height: 68px;
-  border-radius: 20px;
-  background-color: #FFFFFF;
-  border: 1px solid rgba(14, 27, 44, 0.12);
-  color: #0E1B2C;
-  font-size: 2rem;
-  font-weight: 800;
+.btn-action-gradient:active {
+  transform: scale(0.98);
+}
+
+/* Primary Medical Teal CTA */
+.btn-teal {
+  min-height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0D9488 0%, #14B8A6 100%);
+  color: #FFFFFF !important;
   font-family: var(--font-heading);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  box-shadow: 0 4px 14px rgba(13, 148, 136, 0.24);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-teal:hover {
+  opacity: 0.94;
+}
+
+.btn-teal:active {
+  transform: scale(0.98);
+}
+
+/* Secondary Apple Button */
+.btn-secondary-wellness {
+  min-height: 50px;
+  border-radius: 14px;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #0E1B2C;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-secondary-wellness:hover {
+  background-color: #F8FAFC;
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+.btn-secondary-wellness:active {
+  transform: scale(0.98);
+}
+
+/* Number pad button (Elder-friendly) */
+.numpad-btn {
+  height: 64px;
+  border-radius: 16px;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: #0E1B2C;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(14, 27, 44, 0.04);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
   transition: transform 0.1s ease, background-color 0.1s ease;
   cursor: pointer;
 }
 
 .numpad-btn:active {
-  transform: scale(0.94);
-  background-color: #E6F8F6;
+  transform: scale(0.96);
+  background-color: #E6F7F5;
 }
 
 /* Hide spin buttons */
-input[type=number]::-webkit-inner-spin-button, 
-input[type=number]::-webkit-outer-spin-button { 
-  -webkit-appearance: none; 
-  margin: 0; 
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 input[type=number] {
   -moz-appearance: textfield;
 }
 
+/* Hide scrollbar utility */
+.scrollbar-none,
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ========================================================
-   BULLETPROOF DARK MODE STYLING & HIGH CONTRAST PROTECTION
-   Ensures crystal-clear contrast for text, buttons, and cards
+   DARK MODE PURE BLACK OLED CONSISTENCY & HIGH CONTRAST
    ======================================================== */
-
-.dark .card-wellness, 
-.dark .card-soft {
-  background-color: #0E1B2C;
-  color: #F4F6F9;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.5);
-}
-
-/* Ensure text and headings remain bright in dark mode */
-.dark h1,
-.dark h2,
-.dark h3,
-.dark h4,
-.dark h5,
-.dark h6 {
-  color: #F4F6F9;
-}
-
-.dark .text-\[\#0E1B2C\],
-.dark .text-\[\#0C1E33\],
-.dark .text-\[\#1F2933\] {
-  color: #F4F6F9;
-}
-
-.dark .text-\[\#7E90A5\] {
-  color: #CBD5E1;
-}
-
-.dark .text-\[\#4A5B70\] {
-  color: #E2E8F0;
-}
-
-.dark .text-\[\#12B5A6\] {
-  color: #5EEAD4;
-}
-
-.dark .text-\[\#0F5C5C\] {
-  color: #5EEAD4;
-}
-
+.dark .card-wellness,
+.dark .card-soft,
+.dark .card-apple,
 .dark .card-hero {
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.6);
-}
-
-.dark .bg-\[\#F4F6F9\],
-.dark .bg-\[\#F9FBFC\],
-.dark .bg-\[\#F7F9FA\],
-.dark .bg-\[\#FFFDF9\] {
-  background-color: #17263A;
-  color: #F4F6F9;
+  background-color: #0D0D0D;
+  color: #F8FAFC;
+  border-color: #222224;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .dark input,
 .dark textarea,
 .dark select {
-  background-color: #17263A;
-  color: #F4F6F9;
-  border-color: rgba(255, 255, 255, 0.2);
+  background-color: #141414;
+  color: #F8FAFC;
+  border-color: #262628;
 }
 
 .dark input::placeholder,
 .dark textarea::placeholder {
-  color: #8E9EAF;
+  color: #71717A;
 }
 
 .dark .numpad-btn {
-  background-color: #17263A;
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #F4F6F9;
+  background-color: #141414;
+  border-color: #262628;
+  color: #F8FAFC;
+}
+
+.dark .numpad-btn:active {
+  background-color: rgba(20, 184, 166, 0.22);
 }
 
 .dark .btn-secondary-wellness {
-  background-color: #17263A;
-  border-color: rgba(255, 255, 255, 0.3);
-  color: #F4F6F9;
+  background-color: #141414;
+  border-color: #262628;
+  color: #F8FAFC;
 }
 
-/* Secondary outline buttons in dark mode */
-.dark button.border-black\/10,
-.dark button.border-black\/15,
-.dark button.border-black\/20 {
-  border-color: rgba(255, 255, 255, 0.2);
-  color: #F4F6F9;
+.dark .btn-secondary-wellness:hover {
+  background-color: #1E1E20;
 }
 
-/* Ensure buttons never have matching text and background */
-.dark button:not([class*="bg-"]) {
-  color: inherit;
-}
-
-/* Tooltip and popup visibility */
 .dark .recharts-default-tooltip {
-  background-color: #17263A !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
-  color: #F4F6F9 !important;
+  background-color: #0D0D0D !important;
+  border-color: #262628 !important;
+  color: #F8FAFC !important;
 }
 
 /* Safe area padding for mobile bottom nav bars */
 .pb-safe {
-  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  padding-bottom: max(14px, env(safe-area-inset-bottom, 14px));
 }
 
 /* ========================================================
-   FOCUS MODE: USER REQUESTED ELEMENT STYLE CHANGES
-   "this is in white color so not visibile in dark mode do this in black"
+   LIVING FAMILY TREE AVATAR MICRO-GESTURES & DRAWER MOTION
    ======================================================== */
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1),
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1),
-.dark div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1),
-.dark div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1) {
-  color: #000000 !important;
+@keyframes avatar-eye-blink {
+  0%, 40%, 45%, 86%, 90%, 94%, 100% {
+    transform: scaleY(1);
+  }
+  42.5% {
+    transform: scaleY(0.08);
+  }
+  88% {
+    transform: scaleY(0.08);
+  }
+  92% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes avatar-smile-gesture {
+  0%, 66%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  75%, 86% {
+    transform: translateY(-0.85px) scale(1.1);
+  }
+}
+
+@keyframes avatar-head-gesture {
+  0%, 52%, 100% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  63% {
+    transform: rotate(2.8deg) translateY(-0.7px);
+  }
+  74% {
+    transform: rotate(-2.1deg) translateY(-0.35px);
+  }
+  84% {
+    transform: rotate(0.9deg) translateY(0.45px);
+  }
+}
+
+@keyframes status-emoji-bob {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-1.5px) scale(1.08);
+  }
+}
+
+@keyframes drawer-slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes drawer-slide-in-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.avatar-eyes-live {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: avatar-eye-blink 4.2s ease-in-out infinite;
+}
+
+.avatar-smile-live {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: avatar-smile-gesture 5.2s ease-in-out infinite;
+}
+
+.avatar-head-live {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation: avatar-head-gesture 6.2s ease-in-out infinite;
+}
+
+.group:hover .avatar-head-live {
+  transform: rotate(3.2deg) translateY(-0.9px);
+}
+
+.group:hover .avatar-smile-live {
+  transform: translateY(-1px) scale(1.14);
+}
+
+.status-emoji-live {
+  display: inline-block;
+  animation: status-emoji-bob 3.2s ease-in-out infinite;
+}
+
+.drawer-enter-desktop {
+  animation: drawer-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (max-width: 639px) {
+  .drawer-enter-desktop {
+    animation: drawer-slide-in-up 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+}
+
+/* ========================================================
+   PEHLE-AI COMING SOON 5-SECOND CHOREOGRAPHED MOTION LOOP
+   ======================================================== */
+@keyframes pehle-ai-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pehle-ai-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pehle-ai-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes pehle-ai-breathe-float {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.015);
+  }
+}
+
+@keyframes pehle-ai-glow {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes pehle-ai-shimmer {
+  0%, 62% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.85;
+  }
+  92% {
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes pehle-ai-pill-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pehle-ai-reveal {
+  animation: pehle-ai-reveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pehleai-breathe {
+  animation: pehle-ai-breathe-float 5s ease-in-out infinite;
+}
+
+.pehle-ai-orbit-cw {
+  transform-origin: 140px 140px;
+  animation: pehle-ai-orbit-cw 22s linear infinite;
+}
+
+.pehle-ai-orbit-ccw {
+  transform-origin: 140px 140px;
+  animation: pehle-ai-orbit-ccw 16s linear infinite;
+}
+
+.pehle-ai-glow {
+  animation: pehle-ai-glow 5s ease-in-out infinite;
+}
+
+.pehle-ai-shimmer-bar {
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 100%
+  );
+  animation: pehle-ai-shimmer 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.dark .pehle-ai-shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(20, 184, 166, 0.32) 50%,
+    transparent 100%
+  );
+}
+
+.pehle-ai-pill {
+  animation: pehle-ai-pill-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .pehle-ai-shimmer-bar {
+    display: none !important;
+  }
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.reduce-motion .pehle-ai-shimmer-bar {
+  display: none !important;
 }
 
 @media print {
@@ -338,7 +676,7 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-t
     size: A4 portrait;
     margin: 10mm 12mm;
   }
-  html, body {
+  html, body, .mobile-scroll-shell {
     background: #ffffff !important;
     color: #000000 !important;
     height: auto !important;
@@ -366,5 +704,3 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-t
     display: none !important;
   }
 }
-
-

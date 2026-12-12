@@ -1,6 +1,7 @@
 import { UserPlus, Users } from 'lucide-react';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BrandLogo } from '../components/BrandLogo';
 import { usePreferences } from '../context/PreferencesContext';
 
 export const Welcome: React.FC = () => {
@@ -8,78 +9,71 @@ export const Welcome: React.FC = () => {
   const { language } = usePreferences();
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#08101A] flex flex-col justify-between p-6 md:p-8 max-w-md md:max-w-lg mx-auto">
-      {/* Brand Hero */}
-      <div className="pt-8 md:pt-12 text-center">
-        {/* MEDITREE Logo */}
-        <div className="w-32 h-32 mx-auto rounded-[32px] shadow-xl shadow-black/15 mb-6 relative overflow-hidden">
-          <img
-            src="/logo.svg"
-            alt="MEDITREE"
-            className="w-full h-full"
-          />
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-black flex flex-col justify-center items-center p-5 sm:p-8 transition-colors">
+      <div className="w-full max-w-md card-apple p-7 sm:p-9 flex flex-col justify-between">
+        {/* Brand Hero */}
+        <div className="text-center">
+          <div className="flex justify-center mb-5">
+            <BrandLogo variant="stacked" size="lg" />
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F7F5] dark:bg-[#14B8A6]/15 text-[#0D9488] dark:text-[#14B8A6] text-[11px] font-bold uppercase tracking-[0.06em] mb-3">
+            <span>pehleCURE Family Health</span>
+          </div>
+
+          <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] leading-tight font-heading tracking-[-0.025em]">
+            {language === 'hi'
+              ? 'पूरे परिवार का स्वास्थ्य व वाइटल्स एक जगह'
+              : "Your Family's Health & Vitals in One Place"}
+          </h1>
+
+          <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] mt-3 max-w-xs mx-auto leading-relaxed">
+            {language === 'hi'
+              ? 'बुजुर्गों और परिवार के लिए विशेष रूप से डिज़ाइन किया गया सरल व सुंदर डिजिटल हेल्थ ट्रैकर।'
+              : 'Elder-friendly design with big text, voice inputs, and real-time family health tracking.'}
+          </p>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F8F6] text-[#12B5A6] text-xs font-black uppercase tracking-wider mb-2">
-          <span>MEDITREE Wellness</span>
-        </div>
-
-        <h1 className="text-3xl md:text-4xl font-black text-[#0E1B2C] dark:text-white font-heading tracking-tight">
-          {language === 'hi' ? 'मेडीट्री (MEDITREE)' : 'MEDITREE'}
-        </h1>
-
-        <p className="text-xl md:text-2xl font-black text-[#0E1B2C] dark:text-white mt-2 leading-tight font-heading">
-          {language === 'hi'
-            ? 'पूरे परिवार का स्वास्थ्य व वाइटल्स एक जगह'
-            : "Your Family's Health & Vitals in One Place"}
-        </p>
-
-        <p className="text-sm font-semibold text-[#7E90A5] mt-2 max-w-xs mx-auto">
-          {language === 'hi'
-            ? 'बुजुर्गों और परिवार के लिए विशेष रूप से डिज़ाइन किया गया सरल व सुंदर डिजिटल हेल्थ ट्रैकर।'
-            : 'Elder-friendly design with big text, voice inputs, and real-time family health alerts.'}
-        </p>
-      </div>
-
-      {/* Main Two Big Buttons */}
-      <div className="space-y-3.5 my-6">
-        <button
-          type="button"
-          onClick={() => navigate('/register')}
-          className="btn-action-gradient text-lg"
-        >
-          <Users className="w-6 h-6" />
-          <span>{language === 'hi' ? 'नया परिवार बनाएं (Manager)' : 'Create a Family'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/join')}
-          className="btn-secondary-wellness text-lg"
-        >
-          <UserPlus className="w-6 h-6" />
-          <span>{language === 'hi' ? 'परिवार कोड से जुड़ें (Member)' : 'Join My Family'}</span>
-        </button>
-
-        <div className="pt-2 text-center">
+        {/* Main Actions */}
+        <div className="space-y-3 my-8">
           <button
             type="button"
-            onClick={() => navigate('/login')}
-            className="w-full min-h-[52px] rounded-2xl bg-white dark:bg-[#17263A] border-2 border-black/10 dark:border-white/15 text-sm font-black text-[#0E1B2C] dark:text-white flex items-center justify-center gap-1.5 shadow-xs hover:border-[#12B5A6] active:scale-98 transition-all cursor-pointer"
+            onClick={() => navigate('/register')}
+            className="btn-action-gradient text-base"
           >
-            <span>{language === 'hi' ? 'पहले से खाता है? लॉग इन करें' : 'Already have an account? Log in'}</span>
-            <span>→</span>
+            <Users className="w-5 h-5" />
+            <span>{language === 'hi' ? 'नया परिवार बनाएं (Manager)' : 'Create a Family'}</span>
           </button>
-        </div>
-      </div>
 
-      {/* Trust & Privacy Badge */}
-      <div className="pt-2 pb-4 text-center">
-        <p className="text-xs font-bold text-[#7E90A5]">
-          {language === 'hi'
-            ? '१००% सुरक्षित और निजी • पूरे परिवार के स्वास्थ्य की देखभाल'
-            : '100% Private & Encrypted • Built for Family Health Care'}
-        </p>
+          <button
+            type="button"
+            onClick={() => navigate('/join')}
+            className="w-full min-h-[54px] rounded-2xl bg-[#E6F7F5] hover:bg-[#CCFBF1] dark:bg-[#14B8A6]/15 dark:hover:bg-[#14B8A6]/25 text-[#0D9488] dark:text-[#14B8A6] font-bold text-base flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer"
+          >
+            <UserPlus className="w-5 h-5" />
+            <span>{language === 'hi' ? 'परिवार कोड से जुड़ें (Member)' : 'Join My Family'}</span>
+          </button>
+
+          <div className="pt-1.5 text-center">
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="w-full min-h-[52px] rounded-2xl bg-[#F2F2F7] dark:bg-black border border-slate-900/[0.08] dark:border-[#222224] text-sm font-bold text-[#0E1B2C] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 hover:border-[#0D9488] dark:hover:border-[#14B8A6] active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <span>{language === 'hi' ? 'पहले से खाता है? लॉग इन करें' : 'Already have an account? Log in'}</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Trust & Privacy Note */}
+        <div className="pt-2 border-t border-slate-900/[0.07] dark:border-[#222224] text-center">
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] pt-3">
+            {language === 'hi'
+              ? '१००% सुरक्षित और निजी • पूरे परिवार के स्वास्थ्य की देखभाल'
+              : '100% Private & Encrypted • Built for Family Health Care'}
+          </p>
+        </div>
       </div>
     </div>
   );

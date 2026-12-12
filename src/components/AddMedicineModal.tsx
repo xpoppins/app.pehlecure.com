@@ -1,18 +1,17 @@
 import {
   AlertTriangle,
-  Building2,
   Check,
   ChevronRight,
   Clock,
   ExternalLink,
   Filter,
+  FlaskConical,
   Globe,
-  Info,
   Pill,
   Search,
   ShieldCheck,
   Sparkles,
-  User as UserIcon,
+  Stethoscope,
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -25,7 +24,8 @@ import {
   lookupMedicineInfo,
   searchOpenFDAMedicines,
 } from '../services/medicineService';
-import { Member, MedicineInfo } from '../types';
+import { MedicineInfo } from '../types';
+import { useBackDismiss } from '../utils/backNavigation';
 
 interface AddMedicineModalProps {
   isOpen: boolean;
@@ -54,20 +54,19 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
   initialMemberId,
 }) => {
   const { members, user, family } = useAuth();
+  useBackDismiss(isOpen, onClose);
   const { language } = usePreferences();
 
   const [selectedMemberId, setSelectedMemberId] = useState<string>(
     initialMemberId || members[0]?.id || ''
   );
 
-  // Search & Filter States
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('All Medicines');
   const [showDropdown, setShowDropdown] = useState(false);
   const [isSearchingAI, setIsSearchingAI] = useState(false);
   const [selectedMedicineInfo, setSelectedMedicineInfo] = useState<MedicineInfo | null>(null);
 
-  // Form Fields
   const [name, setName] = useState('');
   const [dose, setDose] = useState('1 tablet');
   const [selectedTimes, setSelectedTimes] = useState<string[]>(['08:30 AM']);
@@ -88,12 +87,10 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Filter medicines for direct list selection based on category tab & search query
   const filteredList = COMPREHENSIVE_MEDICINE_DATABASE.filter((m) => {
     if (activeCategory === 'All Medicines') return true;
     const cat = activeCategory.toLowerCase();
     const medCat = (m.category || '').toLowerCase();
-    const conds = m.conditions.map((c) => c.toLowerCase()).join(' ');
     if (cat.includes('pressure') || cat.includes('bp')) {
       return medCat.includes('pressure') || medCat.includes('arb') || medCat.includes('calcium');
     }
@@ -124,7 +121,6 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
     return true;
   });
 
-  // Categorized suggestions for search bar dropdown
   const suggestions = getGroupedMedicineSuggestions(searchQuery);
 
   const handleSelectMedicine = (med: MedicineInfo) => {
@@ -133,7 +129,6 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
     setShowDropdown(false);
     setSelectedMedicineInfo(med);
 
-    // Auto-fill standard dosage, conditions, and timing
     if (med.strength) {
       setDose(med.strength);
     } else if (med.standardDosage) {
@@ -245,36 +240,36 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
   const currentSelectedMember = members.find((m) => m.id === selectedMemberId);
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="card-wellness p-5 sm:p-7 bg-white dark:bg-[#0E1B2C] max-w-xl w-full max-h-[92vh] overflow-y-auto relative border border-black/10 dark:border-white/10 shadow-2xl rounded-3xl">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="card-apple !rounded-b-none sm:!rounded-b-[20px] !rounded-t-[28px] sm:!rounded-t-[20px] p-5 sm:p-6 pb-safe max-w-xl w-full max-h-[92dvh] sm:max-h-[92vh] overflow-y-auto relative shadow-2xl">
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/5 dark:bg-black/9 text-[#0E1B2C] dark:text-white flex items-center justify-center hover:opacity-80 cursor-pointer"
+          className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#64748B] hover:text-[#0E1B2C] dark:hover:text-white flex items-center justify-center cursor-pointer"
+          aria-label="Close add medicine modal"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Header */}
         <div className="flex items-center gap-3 mb-5 pr-8">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#12B5A6] to-[#0D9688] text-white flex items-center justify-center shadow-md shadow-[#12B5A6]/25 shrink-0">
-            <Pill className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#14B8A6] flex items-center justify-center shrink-0">
+            <Pill className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-xl sm:text-2xl font-black text-[#0E1B2C] dark:text-white font-heading">
+            <h3 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
               {language === 'hi' ? 'दवाई जोड़ें व खोजें' : 'Clinical Medicine Search & Add'}
             </h3>
-            <p className="text-xs font-bold text-[#7E90A5] dark:text-[#A0B2C6]">
+            <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">
               {language === 'hi'
                 ? 'सभी साल्ट कंपोज़ीशन व ब्रांड लिस्ट से सीधे चुनें'
-                : 'Directly select from complete compositions, brands & active molecules'}
+                : 'Select from verified compositions, brands & active molecules'}
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="p-3 mb-4 rounded-xl bg-[#FEECEE] dark:bg-[#E5484D]/15 border border-[#E5484D] text-[#E5484D] dark:text-[#FF8080] font-bold text-xs flex items-center gap-2">
+          <div className="p-3 mb-4 rounded-xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 border border-[#EF4444]/30 text-[#B91C1C] dark:text-[#FCA5A5] font-semibold text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -283,7 +278,7 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4 text-left">
           {/* 1. Pick Family Member */}
           <div>
-            <label className="block text-xs font-black uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2">
               1. {language === 'hi' ? 'किस सदस्य के लिए?' : 'For Family Member'}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -294,28 +289,28 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
                   onClick={() => setSelectedMemberId(m.id)}
                   className={`p-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
                     selectedMemberId === m.id
-                      ? 'bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] border-transparent shadow-xs scale-102 font-black'
-                      : 'bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white border-black/10 dark:border-white/10 hover:border-[#12B5A6]'
+                      ? 'bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] border-[#0D9488] font-bold'
+                      : 'bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] border-slate-900/[0.07] dark:border-[#222224] hover:border-[#0D9488]/40'
                   }`}
                 >
-                  <p className="font-black text-xs truncate">{m.name}</p>
+                  <p className="font-semibold text-xs truncate">{m.name}</p>
                   <p className="text-[10px] opacity-75 truncate">{m.relation}</p>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* 2. Medicine Search Bar with Typo Tolerance & Categorized Dropdown */}
+          {/* 2. Medicine Search Bar */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-black uppercase text-[#7E90A5] dark:text-[#A0B2C6]">
-                2. {language === 'hi' ? 'दवाई या साल्ट का नाम खोजें' : 'Search Medicine or Active Salt Composition'}
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                2. {language === 'hi' ? 'दवाई या साल्ट का नाम खोजें' : 'Search Medicine or Active Salt'}
               </label>
               <button
                 type="button"
                 onClick={handleLookupAI}
                 disabled={isSearchingAI || !searchQuery.trim()}
-                className="text-[11px] font-black text-[#12B5A6] flex items-center gap-1 hover:underline cursor-pointer disabled:opacity-50"
+                className="text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF] flex items-center gap-1 hover:underline cursor-pointer disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{isSearchingAI ? 'Searching...' : 'AI Global Lookup'}</span>
@@ -333,44 +328,43 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
                     setShowDropdown(true);
                   }}
                   onFocus={() => setShowDropdown(true)}
-                  placeholder="Type brand, salt or symptom (e.g., Calpol, Metformin, Augmentin, BP, Fever)..."
-                  className="w-full h-12 rounded-2xl bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white border border-black/15 dark:border-white/15 pl-10 pr-4 font-bold text-sm focus:border-[#12B5A6] focus:ring-2 focus:ring-[#12B5A6]/20 transition-all placeholder-[#7E90A5]"
+                  placeholder="Type brand, salt or symptom (e.g., Calpol, Metformin, Augmentin)..."
+                  className="w-full h-12 rounded-2xl bg-[#F2F2F7] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] border border-slate-900/[0.08] dark:border-[#222224] pl-10 pr-4 font-medium text-sm focus:border-[#0D9488] focus:bg-white dark:focus:bg-[#141414] transition-all placeholder-[#64748B]"
                 />
-                <Search className="w-4 h-4 text-[#7E90A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
               </div>
 
-              {/* Categorized Suggestions Dropdown */}
               {showDropdown && searchQuery.trim().length > 1 && (
-                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-[#132032] border border-black/15 dark:border-white/15 rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-black/5 dark:divide-white/5">
-                  {/* Matching Brands */}
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-[#0D0D0D] border border-slate-900/[0.1] dark:border-[#222224] rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-900/[0.06] dark:divide-[#222224]">
                   {suggestions.byBrand.length > 0 && (
                     <div className="p-2">
-                      <p className="text-[10px] font-black uppercase text-[#12B5A6] px-2 py-1">
-                        💊 Brand & Dosage Strength
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#0D9488] dark:text-[#2DD4BF] px-2 py-1 flex items-center gap-1.5">
+                        <Pill className="w-3 h-3" />
+                        <span>Brand & Dosage Strength</span>
                       </p>
                       {suggestions.byBrand.map((item, idx) => (
                         <button
                           key={`b-${idx}`}
                           type="button"
                           onClick={() => handleSelectMedicine(item)}
-                          className="w-full p-2.5 rounded-xl text-left hover:bg-[#E6F8F6] dark:hover:bg-[#1A2E44] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          className="w-full p-2.5 rounded-xl text-left hover:bg-[#F2F2F7] dark:hover:bg-[#242426] transition-colors flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-black text-xs text-[#0E1B2C] dark:text-white">
+                              <span className="font-semibold text-xs text-[#0E1B2C] dark:text-[#F8FAFC]">
                                 {item.name}
                               </span>
                               {item.dosageForm && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-bold text-[#7E90A5]">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F2F2F7] dark:bg-[#1A1A1C] font-medium text-[#64748B] dark:text-[#A1A1AA]">
                                   {item.dosageForm}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] font-semibold text-[#FF6B4A]">
+                            <p className="text-[11px] font-medium text-[#FF6B2B]">
                               Active: {item.genericName}
                             </p>
                           </div>
-                          <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#E6F8F6] dark:bg-[#12B5A6]/20 text-[#12B5A6] shrink-0">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] shrink-0">
                             Select
                           </span>
                         </button>
@@ -378,55 +372,55 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
                     </div>
                   )}
 
-                  {/* Matching Salts */}
                   {suggestions.bySalt.length > 0 && (
-                    <div className="p-2 bg-[#F9FBFC] dark:bg-[#101C2B]">
-                      <p className="text-[10px] font-black uppercase text-[#3B82F6] px-2 py-1">
-                        🧬 Generic Salt Compositions
+                    <div className="p-2 bg-[#F8FAFC] dark:bg-[#141414]">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-sky-600 dark:text-sky-400 px-2 py-1 flex items-center gap-1.5">
+                        <FlaskConical className="w-3 h-3" />
+                        <span>Generic Salt Compositions</span>
                       </p>
                       {suggestions.bySalt.map((item, idx) => (
                         <button
                           key={`s-${idx}`}
                           type="button"
                           onClick={() => handleSelectMedicine(item)}
-                          className="w-full p-2.5 rounded-xl text-left hover:bg-[#E6F8F6] dark:hover:bg-[#1A2E44] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          className="w-full p-2.5 rounded-xl text-left hover:bg-white dark:hover:bg-[#242426] transition-colors flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <div>
-                            <p className="font-black text-xs text-[#0E1B2C] dark:text-white">
+                            <p className="font-semibold text-xs text-[#0E1B2C] dark:text-[#F8FAFC]">
                               {item.genericName}
                             </p>
-                            <p className="text-[10px] font-semibold text-[#7E90A5]">
+                            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA]">
                               Available as: {item.brandName || item.name} ({item.strength})
                             </p>
                           </div>
-                          <ChevronRight className="w-4 h-4 text-[#7E90A5]" />
+                          <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
                         </button>
                       ))}
                     </div>
                   )}
 
-                  {/* Matching Symptoms / Uses */}
                   {suggestions.bySymptom.length > 0 && (
                     <div className="p-2">
-                      <p className="text-[10px] font-black uppercase text-[#FFB020] px-2 py-1">
-                        🩺 By Indication & Symptoms
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#B45309] dark:text-[#FCD34D] px-2 py-1 flex items-center gap-1.5">
+                        <Stethoscope className="w-3 h-3" />
+                        <span>By Indication & Symptoms</span>
                       </p>
                       {suggestions.bySymptom.map((item, idx) => (
                         <button
                           key={`sym-${idx}`}
                           type="button"
                           onClick={() => handleSelectMedicine(item)}
-                          className="w-full p-2.5 rounded-xl text-left hover:bg-[#E6F8F6] dark:hover:bg-[#1A2E44] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          className="w-full p-2.5 rounded-xl text-left hover:bg-[#F2F2F7] dark:hover:bg-[#242426] transition-colors flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <div>
-                            <p className="font-black text-xs text-[#0E1B2C] dark:text-white">
+                            <p className="font-semibold text-xs text-[#0E1B2C] dark:text-[#F8FAFC]">
                               {item.name}
                             </p>
-                            <p className="text-[10px] font-semibold text-[#147A50] dark:text-[#34D399]">
+                            <p className="text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">
                               Indicated for: {item.conditions.join(', ')}
                             </p>
                           </div>
-                          <span className="text-[9px] font-bold text-[#7E90A5]">
+                          <span className="text-[10px] font-medium text-[#64748B] dark:text-[#A1A1AA]">
                             {item.strength}
                           </span>
                         </button>
@@ -434,26 +428,24 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
                     </div>
                   )}
 
-                  {/* OpenFDA NDC Live Search option */}
                   <button
                     type="button"
                     onClick={handleLookupOpenFDA}
-                    className="w-full p-2.5 text-left bg-[#3B82F6]/10 hover:bg-[#3B82F6]/20 transition-colors flex items-center justify-between gap-2 cursor-pointer font-black text-xs text-[#3B82F6]"
+                    className="w-full p-2.5 text-left bg-sky-50/70 dark:bg-sky-500/10 hover:bg-sky-50 dark:hover:bg-sky-500/20 transition-colors flex items-center justify-between gap-2 cursor-pointer font-semibold text-xs text-sky-700 dark:text-sky-300"
                   >
                     <div className="flex items-center gap-2">
-                      <Globe className="w-4 h-4 shrink-0 text-[#3B82F6]" />
+                      <Globe className="w-4 h-4 shrink-0" />
                       <span>Search Live US OpenFDA NDC Registry for &ldquo;{searchQuery}&rdquo;</span>
                     </div>
                     <ExternalLink className="w-3.5 h-3.5 opacity-70" />
                   </button>
 
-                  {/* AI Search option */}
                   <button
                     type="button"
                     onClick={handleLookupAI}
-                    className="w-full p-2.5 text-left bg-[#E6F8F6]/80 dark:bg-[#12B5A6]/10 hover:bg-[#E6F8F6] dark:hover:bg-[#12B5A6]/20 transition-colors flex items-center gap-2 cursor-pointer font-black text-xs text-[#12B5A6]"
+                    className="w-full p-2.5 text-left bg-[#E6F7F5]/70 dark:bg-[#0D9488]/10 hover:bg-[#E6F7F5] dark:hover:bg-[#0D9488]/20 transition-colors flex items-center gap-2 cursor-pointer font-semibold text-xs text-[#0D9488] dark:text-[#2DD4BF]"
                   >
-                    <Sparkles className="w-4 h-4 shrink-0 text-[#12B5A6]" />
+                    <Sparkles className="w-4 h-4 shrink-0" />
                     <span>
                       {isSearchingAI
                         ? 'Looking up composition...'
@@ -465,29 +457,28 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
             </div>
           </div>
 
-          {/* 3. DIRECT QUICK SELECTION LIST (Filter by Category or Pick Directly) */}
-          <div className="border border-black/10 dark:border-white/10 rounded-2xl p-3 bg-[#F9FBFC] dark:bg-[#142234] space-y-2.5">
+          {/* 3. QUICK SELECTION LIST */}
+          <div className="border border-slate-900/[0.07] dark:border-[#222224] rounded-2xl p-3.5 bg-[#F8FAFC] dark:bg-[#141414] space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-[#0E1B2C] dark:text-white flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-[#12B5A6]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0E1B2C] dark:text-[#F8FAFC] flex items-center gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-[#0D9488]" />
                 <span>Quick-Select from Verified Catalog</span>
               </span>
-              <span className="text-[10px] font-bold text-[#7E90A5]">
+              <span className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA] tabular-nums">
                 {filteredList.length} medications
               </span>
             </div>
 
-            {/* Category scroll tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
               {CATEGORY_TABS.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setActiveCategory(cat)}
-                  className={`px-3 py-1 rounded-xl text-[11px] font-black shrink-0 transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-all cursor-pointer ${
                     activeCategory === cat
-                      ? 'bg-[#12B5A6] text-white shadow-xs'
-                      : 'bg-white dark:bg-[#1A2E44] text-[#7E90A5] dark:text-[#A0B2C6] border border-black/5 dark:border-white/5 hover:text-[#0E1B2C] dark:hover:text-white'
+                      ? 'bg-[#0D9488] text-white shadow-2xs'
+                      : 'bg-white dark:bg-[#0D0D0D] text-[#64748B] dark:text-[#A1A1AA] border border-slate-900/[0.06] dark:border-[#222224] hover:text-[#0E1B2C] dark:hover:text-white'
                   }`}
                 >
                   {cat}
@@ -495,7 +486,6 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
               ))}
             </div>
 
-            {/* Scrollable list of medicines with full composition preview */}
             <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
               {filteredList.slice(0, 15).map((med) => {
                 const isSelected = name === med.name || searchQuery === med.name;
@@ -505,38 +495,38 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
                     onClick={() => handleSelectMedicine(med)}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                       isSelected
-                        ? 'bg-[#E6F8F6] dark:bg-[#12B5A6]/20 border-[#12B5A6] shadow-2xs'
-                        : 'bg-white dark:bg-[#17263A] border-black/6 dark:border-white/6 hover:border-[#12B5A6]/50'
+                        ? 'bg-[#E6F7F5] dark:bg-[#0D9488]/20 border-[#0D9488]'
+                        : 'bg-white dark:bg-[#0D0D0D] border-slate-900/[0.06] dark:border-[#222224] hover:border-[#0D9488]/50'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-black text-xs text-[#0E1B2C] dark:text-white">
+                        <span className="font-semibold text-xs text-[#0E1B2C] dark:text-[#F8FAFC]">
                           {med.name}
                         </span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/10 text-[#FF6B4A]">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#FFF3ED] dark:bg-[#FF6B2B]/15 text-[#EA580C] dark:text-[#FB923C]">
                           {med.strength}
                         </span>
                         {med.manufacturer && (
-                          <span className="text-[9px] font-semibold text-[#7E90A5] truncate hidden sm:inline">
+                          <span className="text-[10px] font-medium text-[#64748B] truncate hidden sm:inline">
                             • {med.manufacturer.split(' ')[0]}
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] font-semibold text-[#7E90A5] dark:text-[#A0B2C6] truncate mt-0.5">
-                        🧬 Salt: {med.genericName}
+                      <p className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA] truncate mt-0.5">
+                        Salt: {med.genericName}
                       </p>
                     </div>
 
                     <button
                       type="button"
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 transition-all ${
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0 transition-all ${
                         isSelected
-                          ? 'bg-[#12B5A6] text-white'
-                          : 'bg-black/5 dark:bg-white/10 text-[#0E1B2C] dark:text-white hover:bg-[#12B5A6] hover:text-white'
+                          ? 'bg-[#0D9488] text-white'
+                          : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] hover:bg-[#0D9488] hover:text-white'
                       }`}
                     >
-                      {isSelected ? '✓ Selected' : '+ Use'}
+                      {isSelected ? 'Selected' : '+ Use'}
                     </button>
                   </div>
                 );
@@ -544,31 +534,33 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
             </div>
           </div>
 
-          {/* 4. Full Structured Composition Card (When selected) */}
+          {/* 4. Structured Composition Card */}
           {selectedMedicineInfo && (
-            <div className="p-4 rounded-2xl bg-[#E6F8F6] dark:bg-[#0D2428] border border-[#12B5A6]/30 text-xs space-y-2.5 animate-in fade-in duration-150">
+            <div className="p-4 rounded-2xl bg-[#E6F7F5]/60 dark:bg-[#0D9488]/10 border border-[#0D9488]/25 text-xs space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="font-black uppercase tracking-wider text-[10px] text-[#12B5A6] flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#1FA971]" />
+                <span className="font-semibold uppercase tracking-[0.06em] text-[10px] text-[#0D9488] dark:text-[#2DD4BF] flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
                   <span>Verified Clinical Composition</span>
                 </span>
-                <span className="text-[10px] font-bold text-[#7E90A5] dark:text-[#A0B2C6] bg-white/70 dark:bg-white/10 px-2 py-0.5 rounded">
+                <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#A1A1AA] bg-white dark:bg-[#0D0D0D] px-2 py-0.5 rounded-full">
                   {selectedMedicineInfo.dosageForm || 'Oral Tablet'}
                 </span>
               </div>
 
               <div>
-                <p className="font-black text-sm text-[#0E1B2C] dark:text-white">
+                <p className="font-bold text-sm text-[#0E1B2C] dark:text-[#F8FAFC]">
                   {selectedMedicineInfo.name}
                 </p>
                 {selectedMedicineInfo.composition?.salts && (
-                  <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                  <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                     {selectedMedicineInfo.composition.salts.map((s, i) => (
                       <span
                         key={i}
-                        className="px-2 py-0.5 rounded-md bg-white dark:bg-[#142234] border border-[#12B5A6]/30 text-[10px] font-bold text-[#0E1B2C] dark:text-white"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-[#0D0D0D] border border-slate-900/[0.08] dark:border-[#2C2C2E] text-[11px] font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]"
                       >
-                        🧪 {s.name}: <span className="text-[#12B5A6]">{s.amount}</span>
+                        <FlaskConical className="w-3 h-3 text-[#0D9488]" />
+                        <span>{s.name}:</span>
+                        <span className="text-[#0D9488] dark:text-[#2DD4BF]">{s.amount}</span>
                       </span>
                     ))}
                   </div>
@@ -576,15 +568,21 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1">
-                <div className="bg-white/80 dark:bg-white/5 p-2.5 rounded-xl border border-black/5 dark:border-white/5">
-                  <p className="font-extrabold text-[#0E1B2C] dark:text-white">🩺 Primary Indication:</p>
-                  <p className="text-[#4A5B70] dark:text-[#A0B8D0]">
+                <div className="bg-white dark:bg-[#0D0D0D] p-2.5 rounded-xl border border-slate-900/[0.06] dark:border-[#222224]">
+                  <p className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] flex items-center gap-1">
+                    <Stethoscope className="w-3.5 h-3.5 text-[#0D9488]" />
+                    <span>Primary Indication</span>
+                  </p>
+                  <p className="text-[#64748B] dark:text-[#A1A1AA] mt-0.5">
                     {selectedMedicineInfo.conditions.join(', ')}
                   </p>
                 </div>
-                <div className="bg-white/80 dark:bg-white/5 p-2.5 rounded-xl border border-black/5 dark:border-white/5">
-                  <p className="font-extrabold text-[#0E1B2C] dark:text-white">🍽️ Recommended Timing:</p>
-                  <p className="text-[#4A5B70] dark:text-[#A0B8D0]">
+                <div className="bg-white dark:bg-[#0D0D0D] p-2.5 rounded-xl border border-slate-900/[0.06] dark:border-[#222224]">
+                  <p className="font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-[#FF6B2B]" />
+                    <span>Recommended Timing</span>
+                  </p>
+                  <p className="text-[#64748B] dark:text-[#A1A1AA] mt-0.5">
                     {selectedMedicineInfo.usageTiming}
                   </p>
                 </div>
@@ -592,10 +590,10 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
             </div>
           )}
 
-          {/* 5. Dosage, Timing Presets & Meal Instructions */}
+          {/* 5. Dosage & Meal Instructions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-black uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1">
                 Dosage Strength
               </label>
               <input
@@ -604,18 +602,18 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
                 value={dose}
                 onChange={(e) => setDose(e.target.value)}
                 placeholder="e.g. 650mg, 1 tablet, 5ml"
-                className="w-full h-11 rounded-xl bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white border border-black/15 dark:border-white/15 px-3 text-xs font-bold focus:border-[#12B5A6]"
+                className="w-full h-11 rounded-xl bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] border border-slate-900/[0.1] dark:border-[#2C2C2E] px-3 text-sm font-medium focus:border-[#0D9488]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1">
                 Food / Meal Relation
               </label>
               <select
                 value={foodRelation}
                 onChange={(e: any) => setFoodRelation(e.target.value)}
-                className="w-full h-11 rounded-xl bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white border border-black/15 dark:border-white/15 px-3 text-xs font-bold focus:border-[#12B5A6]"
+                className="w-full h-11 rounded-xl bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] border border-slate-900/[0.1] dark:border-[#2C2C2E] px-3 text-sm font-medium focus:border-[#0D9488]"
               >
                 <option value="After food">After food (Post-Meal)</option>
                 <option value="Before food">Before food (Empty Stomach)</option>
@@ -627,7 +625,7 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
 
           {/* Daily Timings */}
           <div>
-            <label className="block text-xs font-black uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1.5">
               Daily Prescribed Timings
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -640,10 +638,10 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
                   key={t.val}
                   type="button"
                   onClick={() => toggleTimePreset(t.val)}
-                  className={`py-2 px-2 rounded-xl text-xs font-black transition-all cursor-pointer text-center ${
+                  className={`py-2.5 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-center tabular-nums ${
                     selectedTimes.includes(t.val)
-                      ? 'bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] shadow-xs'
-                      : 'bg-[#F4F6F9] dark:bg-[#17263A] text-[#7E90A5] dark:text-[#A0B2C6] border border-black/5 dark:border-white/5'
+                      ? 'bg-[#0D9488] text-white shadow-2xs'
+                      : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#64748B] dark:text-[#A1A1AA]'
                   }`}
                 >
                   {t.label}
@@ -652,14 +650,14 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
             </div>
           </div>
 
-          {/* Submitting Buttons */}
+          {/* Submit */}
           <div className="pt-2 flex items-center gap-2.5">
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-3.5 bg-gradient-to-r from-[#12B5A6] to-[#0D9688] text-white rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-md shadow-[#12B5A6]/25 hover:opacity-95 active:scale-98 cursor-pointer disabled:opacity-50"
+              className="flex-1 py-3.5 bg-[#0D9488] hover:bg-[#0F766E] text-white rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] cursor-pointer disabled:opacity-50"
             >
-              <Check className="w-5 h-5" strokeWidth={3} />
+              <Check className="w-5 h-5" strokeWidth={2.5} />
               <span>
                 {saving
                   ? 'Adding...'
@@ -669,7 +667,7 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-3.5 border border-black/15 dark:border-white/15 rounded-2xl text-xs font-bold text-[#0E1B2C] dark:text-white hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+              className="px-5 py-3.5 rounded-2xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-xs font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>

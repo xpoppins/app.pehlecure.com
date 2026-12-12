@@ -1,6 +1,5 @@
 import {
   Activity,
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Calendar,
@@ -9,7 +8,6 @@ import {
   Heart,
   Scale,
   Trash2,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -41,13 +39,13 @@ export const History: React.FC = () => {
   const [readings, setReadings] = useState<Reading[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Edit / Delete states
   const [itemToDelete, setItemToDelete] = useState<Reading | null>(null);
   const [itemToEdit, setItemToEdit] = useState<Reading | null>(null);
   const [editSys, setEditSys] = useState('');
   const [editDia, setEditDia] = useState('');
   const [editSugar, setEditSugar] = useState('');
   const [editWeight, setEditWeight] = useState('');
+  const [editNote, setEditNote] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -71,7 +69,14 @@ export const History: React.FC = () => {
     fetchReadings();
   }, [selectedMemberId, activeTab, activeRange]);
 
-  // Compute Average / Highest / Lowest stat cards
+  useEffect(() => {
+    const onReadingSaved = () => {
+      fetchReadings();
+    };
+    window.addEventListener('pehle-reading-saved', onReadingSaved);
+    return () => window.removeEventListener('pehle-reading-saved', onReadingSaved);
+  }, [selectedMemberId, activeTab, activeRange]);
+
   const stats = React.useMemo(() => {
     if (readings.length === 0) return null;
 
@@ -136,6 +141,7 @@ export const History: React.FC = () => {
 
   const handleEditOpen = (r: Reading) => {
     setItemToEdit(r);
+    setEditNote(r.note || '');
     if (r.type === 'bp') {
       setEditSys(r.systolic?.toString() || '');
       setEditDia(r.diastolic?.toString() || '');
@@ -150,7 +156,9 @@ export const History: React.FC = () => {
     if (!itemToEdit) return;
     setIsUpdating(true);
     try {
-      const updates: Partial<Reading> = {};
+      const updates: Partial<Reading> = {
+        note: editNote.trim(),
+      };
       if (itemToEdit.type === 'bp') {
         updates.systolic = parseInt(editSys, 10);
         updates.diastolic = parseInt(editDia, 10);
@@ -169,24 +177,24 @@ export const History: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF9F0] dark:bg-[#08101A] pb-32 transition-colors">
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-black pb-28 lg:pb-12 transition-colors">
       <TopHeader />
 
-      <main className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 text-left">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 text-left">
         <div>
-          <h2 className="text-3xl font-black text-[#0E1B2C] dark:text-white font-heading">
-            {language === 'hi' ? 'स्वास्थ्य रुझान व इतिहास' : 'Track Trends & History'}
-          </h2>
-          <p className="text-xs font-bold text-[#7E90A5] mt-0.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
             {currentMember?.name} • Vitality Analytics
           </p>
+          <h2 className="text-[28px] sm:text-[32px] font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight leading-tight mt-0.5">
+            {language === 'hi' ? 'स्वास्थ्य रुझान व इतिहास' : 'Track Trends & History'}
+          </h2>
         </div>
 
         {/* Member Selector (Manager only) */}
         {isManager && (
-          <div className="card-wellness p-3 bg-white dark:bg-[#0E1B2C] border border-black/8 dark:border-white/10">
-            <p className="text-[11px] font-black uppercase text-[#7E90A5] mb-2 px-1">
-              Select Member:
+          <div className="card-apple p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2.5">
+              Select Family Member
             </p>
             <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
               {members.map((m) => (
@@ -194,10 +202,10 @@ export const History: React.FC = () => {
                   key={m.id}
                   type="button"
                   onClick={() => setSelectedMemberId(m.id)}
-                  className={`px-3.5 py-2 rounded-xl font-bold text-xs shrink-0 transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-full font-semibold text-xs shrink-0 transition-all cursor-pointer border ${
                     selectedMemberId === m.id
-                      ? 'bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] shadow-xs'
-                      : 'bg-[#F4F6F9] dark:bg-[#17263A] text-[#0E1B2C] dark:text-white'
+                      ? 'bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] border-[#0D9488]'
+                      : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] border-transparent hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   {m.name} ({m.relation})
@@ -207,64 +215,62 @@ export const History: React.FC = () => {
           </div>
         )}
 
-        {/* 3 TABS FOR BP, SUGAR, WEIGHT */}
-        <div className="grid grid-cols-3 gap-2 p-1.5 bg-white dark:bg-[#0E1B2C] rounded-2xl border border-black/8 dark:border-white/10 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('bp')}
-            className={`min-h-[48px] rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-black transition-all cursor-pointer ${
-              activeTab === 'bp'
-                ? 'bg-gradient-to-r from-[#FF6B4A] to-[#FF9028] text-white shadow-xs'
-                : 'text-[#7E90A5] hover:text-[#0E1B2C] dark:hover:text-white'
-            }`}
-          >
-            <Heart className="w-4 h-4 fill-current" />
-            <span>BP</span>
-          </button>
+        {/* Controls Row: Vital Category Tabs + Timeframe Segmented Control */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="grid grid-cols-3 gap-1.5 p-1 bg-white dark:bg-[#0D0D0D] rounded-2xl border border-slate-900/[0.07] dark:border-[#222224] shadow-2xs flex-1 max-w-md">
+            <button
+              type="button"
+              onClick={() => setActiveTab('bp')}
+              className={`min-h-[44px] px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                activeTab === 'bp'
+                  ? 'bg-[#FF6B2B] text-white shadow-xs'
+                  : 'text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0E1B2C] dark:hover:text-white'
+              }`}
+            >
+              <Heart className="w-4 h-4" />
+              <span>BP</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('sugar')}
-            className={`min-h-[48px] rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-black transition-all cursor-pointer ${
-              activeTab === 'sugar'
-                ? 'bg-gradient-to-r from-[#FF6B4A] to-[#FF9028] text-white shadow-xs'
-                : 'text-[#7E90A5] hover:text-[#0E1B2C] dark:hover:text-white'
-            }`}
-          >
-            <Activity className="w-4 h-4" />
-            <span>Sugar</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('sugar')}
+              className={`min-h-[44px] px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                activeTab === 'sugar'
+                  ? 'bg-[#0D9488] text-white shadow-xs'
+                  : 'text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0E1B2C] dark:hover:text-white'
+              }`}
+            >
+              <Activity className="w-4 h-4" />
+              <span>Sugar</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('weight')}
-            className={`min-h-[48px] rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-black transition-all cursor-pointer ${
-              activeTab === 'weight'
-                ? 'bg-gradient-to-r from-[#FF6B4A] to-[#FF9028] text-white shadow-xs'
-                : 'text-[#7E90A5] hover:text-[#0E1B2C] dark:hover:text-white'
-            }`}
-          >
-            <Scale className="w-4 h-4" />
-            <span>Weight</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('weight')}
+              className={`min-h-[44px] px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                activeTab === 'weight'
+                  ? 'bg-[#0E1B2C] dark:bg-[#F8FAFC] text-white dark:text-[#0E1B2C] shadow-xs'
+                  : 'text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0E1B2C] dark:hover:text-white'
+              }`}
+            >
+              <Scale className="w-4 h-4" />
+              <span>Weight</span>
+            </button>
+          </div>
 
-        {/* RANGE CHIPS (7 / 30 / 90 DAYS) */}
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-bold text-[#7E90A5]">Window:</span>
-          <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#E5E5EA]/70 dark:bg-[#0D0D0D] border border-slate-900/[0.06] dark:border-[#222224] self-start sm:self-center">
             {([7, 30, 90] as const).map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => setActiveRange(d)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer tabular-nums ${
                   activeRange === d
-                    ? 'bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] shadow-2xs'
-                    : 'bg-white dark:bg-[#17263A] text-[#7E90A5] dark:text-[#A0B2C6] border border-black/10 dark:border-white/10'
+                    ? 'bg-white dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-white shadow-xs'
+                    : 'text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0E1B2C] dark:hover:text-white'
                 }`}
               >
-                {d} days
+                {d} Days
               </button>
             ))}
           </div>
@@ -272,59 +278,65 @@ export const History: React.FC = () => {
 
         {/* AVERAGE / HIGHEST / LOWEST STAT CARDS */}
         {stats && (
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-            <div className="card-wellness p-2.5 sm:p-3.5 bg-white dark:bg-[#0E1B2C] border border-black/8 dark:border-white/10 text-center">
-              <span className="text-[10px] font-black uppercase text-[#7E90A5] dark:text-[#A0B2C6]">Average</span>
-              <p className="text-base sm:text-xl font-black text-[#0E1B2C] dark:text-white font-heading mt-0.5 truncate">
+          <div className="grid grid-cols-3 gap-3">
+            <div className="card-apple p-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Average
+              </span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tabular-nums mt-1 truncate">
                 {stats.avg}
               </p>
-              <span className="text-[10px] font-bold text-[#7E90A5] dark:text-[#A0B2C6]">{stats.unit}</span>
+              <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">{stats.unit}</span>
             </div>
 
-            <div className="card-wellness p-2.5 sm:p-3.5 bg-[#FFF5F2] dark:bg-[#E5484D]/15 border border-[#FF6B4A]/25 dark:border-[#FF6B4A]/35 text-center">
-              <span className="text-[10px] font-black uppercase text-[#FF6B4A] dark:text-[#FF8A8A]">Highest</span>
-              <p className="text-base sm:text-xl font-black text-[#E5484D] dark:text-[#FF8A8A] font-heading mt-0.5 flex items-center justify-center gap-0.5 truncate">
-                <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+            <div className="card-apple p-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#B45309] dark:text-[#FCD34D]">
+                Highest
+              </span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#EF4444] dark:text-[#F87171] font-heading tabular-nums mt-1 flex items-center gap-1 truncate">
+                <ArrowUp className="w-4 h-4 shrink-0" />
                 <span className="truncate">{stats.max}</span>
               </p>
-              <span className="text-[10px] font-bold text-[#7E90A5] dark:text-[#A0B2C6]">{stats.unit}</span>
+              <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">{stats.unit}</span>
             </div>
 
-            <div className="card-wellness p-2.5 sm:p-3.5 bg-[#E6F8F6] dark:bg-[#12B5A6]/15 border border-[#12B5A6]/25 dark:border-[#12B5A6]/35 text-center">
-              <span className="text-[10px] font-black uppercase text-[#12B5A6] dark:text-[#52D49C]">Lowest</span>
-              <p className="text-base sm:text-xl font-black text-[#1FA971] dark:text-[#52D49C] font-heading mt-0.5 flex items-center justify-center gap-0.5 truncate">
-                <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+            <div className="card-apple p-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0D9488] dark:text-[#2DD4BF]">
+                Lowest
+              </span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#047857] dark:text-[#34D399] font-heading tabular-nums mt-1 flex items-center gap-1 truncate">
+                <ArrowDown className="w-4 h-4 shrink-0" />
                 <span className="truncate">{stats.min}</span>
               </p>
-              <span className="text-[10px] font-bold text-[#7E90A5] dark:text-[#A0B2C6]">{stats.unit}</span>
+              <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">{stats.unit}</span>
             </div>
           </div>
         )}
 
-        {/* SMOOTH LINE CHART WITH HEALTHY RANGE SHADED */}
+        {/* SMOOTH LINE CHART */}
         <TrendChart readings={readings} type={activeTab} days={activeRange} />
 
-        {/* LIST OF READINGS WITH EDIT AND DELETE */}
-        <div className="space-y-3 pt-1">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-lg font-black text-[#0E1B2C] dark:text-white font-heading">
+        {/* HISTORICAL LOG */}
+        <div className="card-apple overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-900/[0.07] dark:border-[#222224] flex items-center justify-between">
+            <h3 className="text-[17px] font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
               {language === 'hi' ? 'सभी दर्ज माप' : 'Historical Log'}
             </h3>
-            <span className="text-xs font-bold text-[#7E90A5] dark:text-[#A0B2C6]">
+            <span className="text-xs font-semibold text-[#64748B] dark:text-[#A1A1AA] tabular-nums">
               {readings.length} records
             </span>
           </div>
 
           {loading ? (
-            <div className="p-8 text-center text-sm font-bold text-[#7E90A5] dark:text-[#A0B2C6]">
+            <div className="p-8 text-center text-sm font-medium text-[#64748B] dark:text-[#A1A1AA]">
               Loading readings...
             </div>
           ) : readings.length === 0 ? (
-            <div className="card-wellness p-6 text-center text-[#7E90A5] dark:text-[#A0B2C6] font-bold bg-white dark:bg-[#0E1B2C] border border-black/10 dark:border-white/10">
+            <div className="p-8 text-center text-sm font-medium text-[#64748B] dark:text-[#A1A1AA]">
               No measurements found in this {activeRange}-day range.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-slate-900/[0.07] dark:divide-[#222224]">
               {readings.map((r) => {
                 const dateObj = new Date(r.takenAt);
                 const dStr = `${dateObj.getDate()} ${dateObj.toLocaleString('en-US', {
@@ -338,79 +350,88 @@ export const History: React.FC = () => {
                 return (
                   <div
                     key={r.id}
-                    className="card-wellness p-4 bg-white dark:bg-[#0E1B2C] border border-black/10 dark:border-white/10 flex flex-col gap-2.5"
+                    className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1E1E20] transition-colors"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#7E90A5] dark:text-[#A0B2C6] mb-0.5">
-                          <Calendar className="w-3 h-3" />
-                          <span>{dStr}</span>
-                          <span>•</span>
-                          <Clock className="w-3 h-3" />
-                          <span>{tStr}</span>
-                        </div>
-
-                        {r.type === 'bp' && (
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black text-[#0E1B2C] dark:text-white font-heading">
-                              {r.systolic}/{r.diastolic}
-                            </span>
-                            <span className="text-xs font-bold text-[#7E90A5] dark:text-[#A0B2C6]">mmHg</span>
-                            {r.pulse && (
-                              <span className="text-xs font-bold text-[#E8A317] dark:text-[#FBBF24] ml-2">
-                                {r.pulse} bpm
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {r.type === 'sugar' && (
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black text-[#0E1B2C] dark:text-white font-heading">
-                              {r.sugar}
-                            </span>
-                            <span className="text-xs font-bold text-[#7E90A5] dark:text-[#A0B2C6]">mg/dL</span>
-                            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#E6F8F6] dark:bg-[#12B5A6]/20 text-[#12B5A6] ml-2 capitalize">
-                              {r.sugarContext}
-                            </span>
-                          </div>
-                        )}
-
-                        {r.type === 'weight' && (
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black text-[#0E1B2C] dark:text-white font-heading">
-                              {r.weightKg}
-                            </span>
-                            <span className="text-xs font-bold text-[#7E90A5] dark:text-[#A0B2C6]">kg</span>
-                          </div>
-                        )}
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] tabular-nums">
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>{dStr}</span>
+                        <span>•</span>
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{tStr}</span>
                       </div>
 
-                      <StatusChip status={r.status} />
+                      {r.type === 'bp' && (
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="text-xl sm:text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tabular-nums">
+                            {r.systolic}/{r.diastolic}
+                          </span>
+                          <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">mmHg</span>
+                          {r.pulse && (
+                            <span className="text-xs font-semibold text-[#B45309] dark:text-[#FCD34D] bg-[#FEF3C7] dark:bg-[#F59E0B]/15 px-2 py-0.5 rounded-full tabular-nums">
+                              {r.pulse} bpm
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {r.type === 'sugar' && (
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="text-xl sm:text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tabular-nums">
+                            {r.sugar}
+                          </span>
+                          <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">mg/dL</span>
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] capitalize">
+                            {r.sugarContext}
+                          </span>
+                        </div>
+                      )}
+
+                      {r.type === 'weight' && (
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-xl sm:text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tabular-nums">
+                            {r.weightKg}
+                          </span>
+                          <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">kg</span>
+                        </div>
+                      )}
+
+                      <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">
+                        {r.statusText}
+                      </p>
+
+                      {r.note && r.note.trim() && (
+                        <p className="inline-flex items-start gap-1.5 text-xs italic text-[#0F766E] dark:text-teal-300 bg-teal-50/75 dark:bg-teal-950/40 border border-teal-200/70 dark:border-teal-800/50 px-2.5 py-1 rounded-lg mt-1 max-w-full break-words">
+                          <span aria-hidden="true" className="not-italic shrink-0">
+                            💬
+                          </span>
+                          <span>&ldquo;{r.note.trim()}&rdquo;</span>
+                        </p>
+                      )}
                     </div>
 
-                    <p className="text-xs font-semibold text-[#4A5B70] dark:text-[#A0B2C6]">
-                      {r.statusText}
-                    </p>
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                      <StatusChip status={r.status} />
 
-                    <div className="pt-2 border-t border-black/6 dark:border-white/10 flex items-center justify-end gap-2 text-xs font-bold">
-                      <button
-                        type="button"
-                        onClick={() => handleEditOpen(r)}
-                        className="py-1.5 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#17263A] hover:bg-[#E6F8F6] dark:hover:bg-[#12B5A6]/20 text-[#0E1B2C] dark:text-white border border-black/5 dark:border-white/10 flex items-center gap-1 cursor-pointer"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleEditOpen(r)}
+                          className="h-9 px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] hover:bg-[#E6F7F5] dark:hover:bg-[#0D9488]/20 text-[#0E1B2C] dark:text-[#F8FAFC] text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setItemToDelete(r)}
-                        className="py-1.5 px-3 rounded-lg bg-[#FEECEE] dark:bg-[#E5484D]/20 hover:bg-[#FCD7DA] text-[#E5484D] dark:text-[#FF8080] flex items-center gap-1 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setItemToDelete(r)}
+                          className="h-9 px-3 rounded-xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 hover:bg-[#FECACA] dark:hover:bg-[#EF4444]/25 text-[#B91C1C] dark:text-[#FCA5A5] text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -421,11 +442,15 @@ export const History: React.FC = () => {
 
         {/* DELETE CONFIRMATION */}
         {itemToDelete && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="card-wellness p-6 bg-white dark:bg-[#0E1B2C] border border-black/10 dark:border-white/10 max-w-sm w-full text-center shadow-2xl rounded-3xl">
-              <Trash2 className="w-12 h-12 text-[#E5484D] mx-auto mb-2" />
-              <h4 className="text-xl font-black text-[#0E1B2C] dark:text-white font-heading">Delete reading?</h4>
-              <p className="text-xs font-semibold text-[#7E90A5] dark:text-[#A0B2C6] mt-1">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+            <div className="card-apple p-6 max-w-sm w-full text-center shadow-2xl">
+              <div className="w-12 h-12 rounded-2xl bg-[#FEE2E2] dark:bg-[#EF4444]/20 text-[#EF4444] flex items-center justify-center mx-auto mb-3">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <h4 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
+                Delete reading?
+              </h4>
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA] mt-1">
                 This item will be removed permanently from your trend charts.
               </p>
               <div className="mt-5 space-y-2">
@@ -433,14 +458,14 @@ export const History: React.FC = () => {
                   type="button"
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="w-full py-3 bg-[#E5484D] hover:bg-[#C93B40] text-white rounded-xl font-bold cursor-pointer shadow-sm"
+                  className="w-full py-3 bg-[#EF4444] hover:bg-[#DC2626] text-white rounded-xl font-semibold text-sm cursor-pointer"
                 >
                   {isDeleting ? 'Deleting...' : 'Yes, Delete'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setItemToDelete(null)}
-                  className="w-full py-2.5 border border-black/20 dark:border-white/20 rounded-xl text-xs font-bold text-[#0E1B2C] dark:text-white hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-xs font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -451,14 +476,17 @@ export const History: React.FC = () => {
 
         {/* EDIT MODAL */}
         {itemToEdit && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="card-wellness p-6 bg-white dark:bg-[#0E1B2C] border border-black/10 dark:border-white/10 max-w-sm w-full shadow-2xl rounded-3xl">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+            <div className="card-apple p-6 max-w-sm w-full shadow-2xl">
               <div className="flex items-center justify-between mb-4">
-                <h4 className="text-xl font-black text-[#0E1B2C] dark:text-white font-heading">Edit Reading</h4>
+                <h4 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
+                  Edit Reading
+                </h4>
                 <button
                   type="button"
                   onClick={() => setItemToEdit(null)}
-                  className="p-1 rounded-full text-[#7E90A5] hover:text-[#0E1B2C] dark:hover:text-white cursor-pointer"
+                  className="p-1.5 rounded-full text-[#64748B] hover:bg-[#F2F2F7] dark:hover:bg-[#242426] cursor-pointer"
+                  aria-label="Close edit modal"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -467,25 +495,25 @@ export const History: React.FC = () => {
               {itemToEdit.type === 'bp' && (
                 <div className="grid grid-cols-2 gap-3 mb-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1">
                       Upper
                     </label>
                     <input
                       type="number"
                       value={editSys}
                       onChange={(e) => setEditSys(e.target.value)}
-                      className="w-full h-12 rounded-xl border border-black/20 dark:border-white/20 bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white text-center font-bold text-xl"
+                      className="w-full h-12 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] text-center font-bold text-xl tabular-nums focus:border-[#0D9488]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1">
                       Lower
                     </label>
                     <input
                       type="number"
                       value={editDia}
                       onChange={(e) => setEditDia(e.target.value)}
-                      className="w-full h-12 rounded-xl border border-black/20 dark:border-white/20 bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white text-center font-bold text-xl"
+                      className="w-full h-12 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] text-center font-bold text-xl tabular-nums focus:border-[#0D9488]"
                     />
                   </div>
                 </div>
@@ -493,21 +521,21 @@ export const History: React.FC = () => {
 
               {itemToEdit.type === 'sugar' && (
                 <div className="mb-4">
-                  <label className="block text-xs font-bold uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1">
                     Sugar (mg/dL)
                   </label>
                   <input
                     type="number"
                     value={editSugar}
                     onChange={(e) => setEditSugar(e.target.value)}
-                    className="w-full h-12 rounded-xl border border-black/20 dark:border-white/20 bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white text-center font-bold text-xl"
+                    className="w-full h-12 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] text-center font-bold text-xl tabular-nums focus:border-[#0D9488]"
                   />
                 </div>
               )}
 
               {itemToEdit.type === 'weight' && (
                 <div className="mb-4">
-                  <label className="block text-xs font-bold uppercase text-[#7E90A5] dark:text-[#A0B2C6] mb-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1">
                     Weight (kg)
                   </label>
                   <input
@@ -515,24 +543,45 @@ export const History: React.FC = () => {
                     step="0.1"
                     value={editWeight}
                     onChange={(e) => setEditWeight(e.target.value)}
-                    className="w-full h-12 rounded-xl border border-black/20 dark:border-white/20 bg-white dark:bg-[#17263A] text-[#0E1B2C] dark:text-white text-center font-bold text-xl"
+                    className="w-full h-12 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] text-center font-bold text-xl tabular-nums focus:border-[#0D9488]"
                   />
                 </div>
               )}
+
+              <div className="mb-4">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1">
+                  {language === 'hi' ? 'टिप्पणी / नोट (वैकल्पिक)' : 'Remarks / Note (Optional)'}
+                </label>
+                <textarea
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value.slice(0, 150))}
+                  maxLength={150}
+                  rows={2}
+                  placeholder={
+                    language === 'hi'
+                      ? 'लक्षण या नोट जोड़ें...'
+                      : 'Add remarks, symptoms, or notes...'
+                  }
+                  className="w-full text-sm rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] p-2.5 resize-none focus:border-[#0D9488] focus:outline-none"
+                />
+                <div className="flex justify-end text-[11px] text-[#94A3B8] dark:text-neutral-500 mt-1 tabular-nums">
+                  ✎ {editNote.length} / 150
+                </div>
+              </div>
 
               <div className="space-y-2">
                 <button
                   type="button"
                   onClick={handleEditSave}
                   disabled={isUpdating}
-                  className="w-full py-3 bg-[#12B5A6] hover:bg-[#0EA092] text-white rounded-xl font-bold cursor-pointer shadow-sm"
+                  className="w-full py-3 bg-[#0D9488] hover:bg-[#0F766E] text-white rounded-xl font-semibold text-sm cursor-pointer shadow-xs"
                 >
                   {isUpdating ? 'Saving...' : 'Save Changes'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setItemToEdit(null)}
-                  className="w-full py-2.5 border border-black/20 dark:border-white/20 rounded-xl text-xs font-bold text-[#0E1B2C] dark:text-white hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-xs font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] cursor-pointer"
                 >
                   Cancel
                 </button>

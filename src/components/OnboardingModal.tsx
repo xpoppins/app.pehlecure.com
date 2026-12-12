@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Sparkles, User, X } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -14,25 +14,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
   const { language } = usePreferences();
   const [step, setStep] = useState(1);
 
-  // Step 1: Name and avatar
   const [name, setName] = useState(user?.name || '');
   const [avatarIndex, setAvatarIndex] = useState(0);
 
-  // Step 2: DOB and gender
   const [dob, setDob] = useState('1958-04-12');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
 
-  // Step 3: Height and weight
   const [heightCm, setHeightCm] = useState('168');
   const [weightKg, setWeightKg] = useState('72');
 
-  // Step 4: Health conditions & goals
   const [conditions, setConditions] = useState<string[]>(['Diabetes', 'High BP']);
   const [goals, setGoals] = useState<string[]>(['Control sugar', 'Keep BP stable']);
 
   if (!isOpen) return null;
 
-  const avatars = ['👨‍🦳', '👵', '👨‍💼', '👩‍💼', '🏃‍♂️', '🧘‍♀️'];
+  const avatars = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const avatarLabels = ['Elder M', 'Elder F', 'Adult M', 'Adult F', 'Active', 'Calm'];
   const allConditions = ['Diabetes', 'High BP', 'Heart', 'Thyroid', 'Kidney', 'None'];
   const allGoals = ['Control sugar', 'Reduce weight', 'Keep BP stable', 'Daily walks', 'Better sleep'];
 
@@ -68,101 +65,101 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
 
   return (
     <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
-      <div className="card-wellness p-6 bg-white dark:bg-[#0E1B2C] max-w-md w-full relative animate-in zoom-in-95 duration-200">
-        {/* Skip button */}
+      <div className="card-apple p-6 max-w-md w-full relative animate-in zoom-in-95 duration-200 shadow-2xl">
         <button
           type="button"
           onClick={onComplete}
-          className="absolute top-5 right-5 text-xs font-bold text-[#7E90A5] hover:text-[#0E1B2C] cursor-pointer"
+          className="absolute top-5 right-5 text-xs font-semibold text-[#64748B] hover:text-[#0E1B2C] dark:hover:text-white cursor-pointer"
         >
           {language === 'hi' ? 'छोड़ें (Skip)' : 'Skip for now'}
         </button>
 
-        {/* Progress indicator */}
         <div className="mb-6">
-          <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[#FF6B4A] mb-1.5">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0D9488] dark:text-[#2DD4BF] mb-2">
             <span>
-              {language === 'hi' ? `चरण ${step} / 4` : `Step ${step} of 4: Setup Profile`}
+              {language === 'hi' ? `चरण ${step} / 4` : `Step ${step} of 4 • Setup Profile`}
             </span>
-            <span>{step * 25}%</span>
+            <span className="tabular-nums">{step * 25}%</span>
           </div>
-          <div className="w-full h-2 rounded-full bg-[#F4F6F9] overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[#F2F2F7] dark:bg-[#1A1A1C] overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-[#FF6B4A] to-[#FFB020] transition-all duration-300"
+              className="h-full bg-[#0D9488] transition-all duration-300 rounded-full"
               style={{ width: `${step * 25}%` }}
             />
           </div>
         </div>
 
-        {/* STEP 1: Name and avatar */}
+        {/* STEP 1 */}
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-2xl font-black text-[#0E1B2C] font-heading">
-                {language === 'hi' ? 'आपका नाम और अवतार' : 'Welcome to MEDITREE!'}
+              <h3 className="text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
+                {language === 'hi' ? 'pehleCURE में आपका स्वागत है' : 'Welcome to pehleCURE!'}
               </h3>
-              <p className="text-sm font-semibold text-[#7E90A5] mt-1">
+              <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1">
                 {language === 'hi' ? 'कृपया अपनी पहचान चुनें' : "Let's personalize your daily health dashboard"}
               </p>
             </div>
 
-            <div className="flex items-center justify-center gap-2.5 my-3">
-              {avatars.map((av, idx) => (
+            <div className="grid grid-cols-6 gap-2 my-3">
+              {avatars.map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => setAvatarIndex(idx)}
-                  className={`w-12 h-12 rounded-2xl text-2xl flex items-center justify-center transition-all cursor-pointer ${
+                  className={`h-12 rounded-2xl text-xs font-bold flex items-center justify-center transition-all cursor-pointer ${
                     avatarIndex === idx
-                      ? 'bg-[#E6F8F6] ring-3 ring-[#12B5A6] scale-110 shadow-sm'
-                      : 'bg-[#F4F6F9] hover:bg-black/5'
+                      ? 'bg-[#E6F7F5] dark:bg-[#0D9488]/25 text-[#0D9488] dark:text-[#2DD4BF] ring-2 ring-[#0D9488]'
+                      : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#64748B] dark:text-[#A1A1AA]'
                   }`}
+                  title={avatarLabels[idx]}
                 >
-                  {av}
+                  {(name?.charAt(0) || 'P').toUpperCase()}
+                  {idx + 1}
                 </button>
               ))}
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase text-[#7E90A5] mb-1">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1.5">
                 Your Full Name
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full h-13 rounded-2xl border-2 border-black/15 px-4 font-bold text-base"
+                className="w-full h-12 rounded-2xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] px-4 font-semibold text-base focus:border-[#0D9488]"
               />
             </div>
           </div>
         )}
 
-        {/* STEP 2: DOB & Gender */}
+        {/* STEP 2 */}
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-2xl font-black text-[#0E1B2C] font-heading">
+              <h3 className="text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
                 {language === 'hi' ? 'आयु एवं लिंग' : 'Age & Gender'}
               </h3>
-              <p className="text-sm font-semibold text-[#7E90A5] mt-1">
+              <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1">
                 Used to tailor accurate BP and Sugar health standards.
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase text-[#7E90A5] mb-1">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1.5">
                 Date of Birth
               </label>
               <input
                 type="date"
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}
-                className="w-full h-13 rounded-2xl border-2 border-black/15 px-4 font-bold text-base"
+                className="w-full h-12 rounded-2xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] px-4 font-semibold text-base focus:border-[#0D9488]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase text-[#7E90A5] mb-1">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1.5">
                 Gender
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -171,10 +168,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
                     key={g}
                     type="button"
                     onClick={() => setGender(g)}
-                    className={`py-3 rounded-xl font-bold text-sm capitalize transition-all cursor-pointer ${
+                    className={`py-3 rounded-xl font-semibold text-sm capitalize transition-all cursor-pointer ${
                       gender === g
-                        ? 'bg-[#0E1B2C] text-white shadow-xs'
-                        : 'bg-[#F4F6F9] text-[#0E1B2C]'
+                        ? 'bg-[#0D9488] text-white shadow-xs'
+                        : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC]'
                     }`}
                   >
                     {g}
@@ -185,60 +182,60 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
           </div>
         )}
 
-        {/* STEP 3: Height & Weight */}
+        {/* STEP 3 */}
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-2xl font-black text-[#0E1B2C] font-heading">
+              <h3 className="text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
                 {language === 'hi' ? 'कद और वज़न' : 'Height & Weight'}
               </h3>
-              <p className="text-sm font-semibold text-[#7E90A5] mt-1">
+              <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1">
                 Computes BMI according to Asian cut-offs automatically.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-black uppercase text-[#7E90A5] mb-1">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1.5">
                   Height (cm)
                 </label>
                 <input
                   type="number"
                   value={heightCm}
                   onChange={(e) => setHeightCm(e.target.value)}
-                  className="w-full h-13 rounded-2xl border-2 border-black/15 px-4 font-bold text-lg text-center"
+                  className="w-full h-12 rounded-2xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] px-4 font-bold text-lg text-center tabular-nums focus:border-[#0D9488]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-black uppercase text-[#7E90A5] mb-1">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-1.5">
                   Weight (kg)
                 </label>
                 <input
                   type="number"
                   value={weightKg}
                   onChange={(e) => setWeightKg(e.target.value)}
-                  className="w-full h-13 rounded-2xl border-2 border-black/15 px-4 font-bold text-lg text-center"
+                  className="w-full h-12 rounded-2xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] px-4 font-bold text-lg text-center tabular-nums focus:border-[#0D9488]"
                 />
               </div>
             </div>
           </div>
         )}
 
-        {/* STEP 4: Conditions & Goals */}
+        {/* STEP 4 */}
         {step === 4 && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-2xl font-black text-[#0E1B2C] font-heading">
+              <h3 className="text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
                 {language === 'hi' ? 'स्वास्थ्य स्थितियां व लक्ष्य' : 'Conditions & Goals'}
               </h3>
-              <p className="text-sm font-semibold text-[#7E90A5] mt-1">
+              <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1">
                 Tap all that apply to highlight relevant health alerts.
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase text-[#7E90A5] mb-2">
-                Health Conditions (Tap chips)
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2">
+                Health Conditions
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {allConditions.map((c) => {
@@ -248,14 +245,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
                       key={c}
                       type="button"
                       onClick={() => toggleCondition(c)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1 ${
                         active
-                          ? 'bg-[#FF6B4A] text-white shadow-xs'
-                          : 'bg-[#F4F6F9] text-[#0E1B2C] hover:bg-black/5'
+                          ? 'bg-[#FF6B2B] text-white shadow-2xs'
+                          : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC]'
                       }`}
                     >
-                      {active && '✓ '}
-                      {c}
+                      {active && <Check className="w-3 h-3" />}
+                      <span>{c}</span>
                     </button>
                   );
                 })}
@@ -263,7 +260,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase text-[#7E90A5] mb-2">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2">
                 Optional Goals
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -274,14 +271,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
                       key={g}
                       type="button"
                       onClick={() => toggleGoal(g)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1 ${
                         active
-                          ? 'bg-[#12B5A6] text-white shadow-xs'
-                          : 'bg-[#F4F6F9] text-[#0E1B2C] hover:bg-black/5'
+                          ? 'bg-[#0D9488] text-white shadow-2xs'
+                          : 'bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC]'
                       }`}
                     >
-                      {active && '✓ '}
-                      {g}
+                      {active && <Check className="w-3 h-3" />}
+                      <span>{g}</span>
                     </button>
                   );
                 })}
@@ -290,13 +287,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
           </div>
         )}
 
-        {/* Step Navigation Buttons */}
-        <div className="mt-6 flex items-center justify-between gap-3 pt-4 border-t border-black/10">
+        <div className="mt-6 flex items-center justify-between gap-3 pt-4 border-t border-slate-900/[0.07] dark:border-[#222224]">
           {step > 1 ? (
             <button
               type="button"
               onClick={() => setStep(step - 1)}
-              className="py-3 px-4 rounded-xl border border-black/20 text-sm font-bold cursor-pointer"
+              className="py-2.5 px-4 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-sm font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] cursor-pointer"
             >
               Back
             </button>
@@ -308,7 +304,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
             <button
               type="button"
               onClick={() => setStep(step + 1)}
-              className="btn-action-gradient py-3 px-6 text-sm font-bold w-auto"
+              className="h-11 px-5 rounded-xl bg-[#FF6B2B] hover:bg-[#EA580C] text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span>Next</span>
               <ArrowRight className="w-4 h-4" />
@@ -317,7 +313,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onComp
             <button
               type="button"
               onClick={handleFinish}
-              className="btn-action-gradient py-3 px-6 text-sm font-bold w-auto"
+              className="h-11 px-5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>Finish Setup</span>

@@ -2,25 +2,26 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
-  Calendar,
   Check,
   Clock,
   Heart,
   Scale,
-  Sparkles,
-  Users,
+  User as UserIcon,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import * as api from '../api/client';
 import { BigButton } from '../components/BigButton';
+import { MemberAvatar } from '../components/MemberAvatar';
 import { NumberPad } from '../components/NumberPad';
 import { PaywallSheet } from '../components/PaywallSheet';
+import { ProTipRemarksCard } from '../components/ProTipRemarksCard';
 import { TopHeader } from '../components/TopHeader';
 import { VoiceInput } from '../components/VoiceInput';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
-import { Member, ReadingType, SugarContext } from '../types';
+import { createOrder, openRazorpayCheckout, verifyPayment } from '../services/payments';
+import { ReadingType, SugarContext } from '../types';
 import { validateInputRange } from '../utils/healthRules';
 import { ParsedSpeechData } from '../utils/speechParser';
 import {
@@ -29,37 +30,31 @@ import {
   getISTDateTimeLocal,
   istDateTimeLocalToISO,
 } from '../utils/timeUtils';
-import { createOrder, verifyPayment, openRazorpayCheckout } from '../services/payments';
 
 export const AddReading: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isManager, members } = useAuth();
-  const { language } = usePreferences();
+  const { language, defaultVitalTab, confirmUnusualReadings, voiceInputEnabled } = usePreferences();
 
-  // Selected member: If member role, locked to their own ID. If manager, pick step or initial query.
   const queryParams = new URLSearchParams(location.search);
   const initialMemberId = queryParams.get('memberId') || (isManager ? '' : user?.memberId || '');
 
   const [step, setStep] = useState<number>(initialMemberId ? 2 : 1);
   const [selectedMemberId, setSelectedMemberId] = useState<string>(initialMemberId);
-  const [readingType, setReadingType] = useState<ReadingType>('bp');
+  const [readingType, setReadingType] = useState<ReadingType>(defaultVitalTab || 'bp');
 
-  // Input fields
-  // Active BP field: 'systolic' | 'diastolic' | 'pulse'
   const [activeBpField, setActiveBpField] = useState<'systolic' | 'diastolic' | 'pulse'>('systolic');
   const [systolic, setSystolic] = useState('');
   const [diastolic, setDiastolic] = useState('');
   const [pulse, setPulse] = useState('');
 
-  // Sugar
   const [sugar, setSugar] = useState('');
   const [sugarContext, setSugarContext] = useState<SugarContext>('fasting');
 
-  // Weight
   const [weightKg, setWeightKg] = useState('');
+  const [remark, setRemark] = useState('');
 
-  // Date / Time: Defaults to live Indian Standard Time (IST) ticker
   const [isCustomTime, setIsCustomTime] = useState(false);
   const [liveTime, setLiveTime] = useState<Date>(() => new Date());
   const [takenAt, setTakenAt] = useState<string>(() => getISTDateTimeLocal());
@@ -75,13 +70,11 @@ export const AddReading: React.FC = () => {
     return () => clearInterval(interval);
   }, [isCustomTime]);
 
-  // Validation warning modal/inline
   const [validationWarning, setValidationWarning] = useState<string | null>(null);
   const [warningConfirmed, setWarningConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
-  // Paywall
   const [paywall, setPaywall] = useState<{
     isOpen: boolean;
     price: { amount: number; offer: boolean; regular: number };
@@ -92,7 +85,6 @@ export const AddReading: React.FC = () => {
 
   const currentMember = members.find((m) => m.id === selectedMemberId);
 
-  // Keypad Handlers
   const handleDigit = (digit: string) => {
     setFormError('');
     if (readingType === 'bp') {
@@ -100,7 +92,6 @@ export const AddReading: React.FC = () => {
         if (systolic.length < 3) {
           const next = systolic + digit;
           setSystolic(next);
-          // Auto advance to diastolic after 3 digits or if >= 100
           if (next.length === 3 || parseInt(next, 10) >= 140) {
             setActiveBpField('diastolic');
           }
@@ -160,7 +151,6 @@ export const AddReading: React.FC = () => {
     }
   };
 
-  // Voice speech parsed callback
   const handleVoiceResult = (data: ParsedSpeechData) => {
     if (data.type) {
       setReadingType(data.type);
@@ -200,7 +190,6 @@ export const AddReading: React.FC = () => {
   const handleSave = async () => {
     setFormError('');
 
-    // Pre-validation
     if (readingType === 'bp') {
       const s = parseInt(systolic, 10);
       const d = parseInt(diastolic, 10);
@@ -210,8 +199,7 @@ export const AddReading: React.FC = () => {
         return;
       }
 
-      // Check range bounds
-      if (!warningConfirmed) {
+      if (confirmUnusualReadings && !warningConfirmed) {
         const rangeCheck = validateInputRange('bp', { systolic: s, diastolic: d, pulse: p });
         if (rangeCheck.isUnusual) {
           setValidationWarning(language === 'hi' ? rangeCheck.warningMsgHi || '' : rangeCheck.warningMsg || '');
@@ -228,6 +216,7 @@ export const AddReading: React.FC = () => {
           systolic: s,
           diastolic: d,
           pulse: p,
+          note: remark.trim(),
           takenAt: isCustomTime ? istDateTimeLocalToISO(takenAt) : new Date().toISOString(),
           addedBy: user?.id,
         });
@@ -248,7 +237,7 @@ export const AddReading: React.FC = () => {
         return;
       }
 
-      if (!warningConfirmed) {
+      if (confirmUnusualReadings && !warningConfirmed) {
         const rangeCheck = validateInputRange('sugar', { sugar: s });
         if (rangeCheck.isUnusual) {
           setValidationWarning(language === 'hi' ? rangeCheck.warningMsgHi || '' : rangeCheck.warningMsg || '');
@@ -264,6 +253,7 @@ export const AddReading: React.FC = () => {
           type: 'sugar',
           sugar: s,
           sugarContext,
+          note: remark.trim(),
           takenAt: isCustomTime ? istDateTimeLocalToISO(takenAt) : new Date().toISOString(),
           addedBy: user?.id,
         });
@@ -284,7 +274,7 @@ export const AddReading: React.FC = () => {
         return;
       }
 
-      if (!warningConfirmed) {
+      if (confirmUnusualReadings && !warningConfirmed) {
         const rangeCheck = validateInputRange('weight', { weightKg: w });
         if (rangeCheck.isUnusual) {
           setValidationWarning(language === 'hi' ? rangeCheck.warningMsgHi || '' : rangeCheck.warningMsg || '');
@@ -316,12 +306,12 @@ export const AddReading: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF9F0] dark:bg-[#08101A] pb-28 pb-safe transition-colors">
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-black pb-28 pb-safe transition-colors">
       <TopHeader />
 
-      <main className="max-w-md md:max-w-lg mx-auto p-4 md:p-6">
+      <main className="max-w-md md:max-w-lg mx-auto px-4 py-5 md:py-7">
         {/* Top Back / Step Tracker */}
-        <div className="flex items-center justify-between gap-2 mb-4">
+        <div className="flex items-center justify-between gap-2 mb-5">
           <button
             type="button"
             onClick={() => {
@@ -329,30 +319,30 @@ export const AddReading: React.FC = () => {
               else if (step === 2 && isManager) setStep(1);
               else navigate('/');
             }}
-            className="flex items-center gap-1.5 text-lg font-bold text-[#0F5C5C] dark:text-[#12B5A6] py-2 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-base font-semibold text-[#0D9488] dark:text-[#2DD4BF] py-2 cursor-pointer"
           >
-            <ArrowLeft className="w-6 h-6" />
+            <ArrowLeft className="w-5 h-5" />
             <span>{language === 'hi' ? 'पीछे' : 'Back'}</span>
           </button>
 
-          <span className="text-sm font-extrabold text-[#0F5C5C] dark:text-[#12B5A6] bg-[#E7F3F3] dark:bg-[#12B5A6]/20 px-3.5 py-1 rounded-full">
+          <span className="text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF] bg-[#E6F7F5] dark:bg-[#0D9488]/20 px-3.5 py-1.5 rounded-full tabular-nums">
             {language === 'hi' ? `चरण ${step} / 3` : `Step ${step} of 3`}
           </span>
         </div>
 
-        {/* STEP 1: PICK WHO (Skipped for members; manager picks member avatar) */}
+        {/* STEP 1: PICK WHO */}
         {step === 1 && isManager && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            <div className="text-center my-2">
-              <h2 className="text-3xl font-black text-[#0F5C5C] dark:text-[#12B5A6]">
+          <div className="space-y-5 animate-in fade-in duration-150">
+            <div className="text-center">
+              <h2 className="text-[28px] font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
                 {language === 'hi' ? 'किसके लिए माप दर्ज कर रहे हैं?' : 'Whose reading is this?'}
               </h2>
-              <p className="text-base text-[#1F2933]/70 dark:text-[#A0B0C4] font-semibold mt-1">
+              <p className="text-sm text-[#64748B] dark:text-[#A1A1AA] font-medium mt-1">
                 {language === 'hi' ? 'सदस्य का नाम चुनें' : 'Tap a family member to continue'}
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3.5 mt-4">
+            <div className="grid grid-cols-2 gap-3.5">
               {members.map((member) => (
                 <button
                   key={member.id}
@@ -361,19 +351,19 @@ export const AddReading: React.FC = () => {
                     setSelectedMemberId(member.id);
                     setStep(2);
                   }}
-                  className={`p-5 rounded-[24px] bg-white dark:bg-[#0E1B2C] border-2 text-center transition-all cursor-pointer active:scale-95 shadow-sm ${
+                  className={`card-apple p-5 text-center transition-all cursor-pointer active:scale-[0.98] ${
                     selectedMemberId === member.id
-                      ? 'border-[#0F5C5C] dark:border-[#12B5A6] bg-[#E7F3F3] dark:bg-[#102336]'
-                      : 'border-[#0F5C5C]/15 dark:border-white/10 hover:border-[#0F5C5C] dark:hover:border-[#12B5A6]'
+                      ? 'ring-2 ring-[#0D9488] border-[#0D9488]'
+                      : 'hover:border-[#0D9488]/50'
                   }`}
                 >
-                  <div className="w-16 h-16 mx-auto rounded-full bg-[#0F5C5C] text-white flex items-center justify-center text-3xl font-black mb-2 shadow-xs">
-                    {member.name.charAt(0)}
+                  <div className="flex justify-center mb-2.5">
+                    <MemberAvatar member={member} size="lg" isSelected={selectedMemberId === member.id} />
                   </div>
-                  <h3 className="text-xl font-black text-[#1F2933] dark:text-white truncate">
+                  <h3 className="text-lg font-bold text-[#0E1B2C] dark:text-[#F8FAFC] truncate">
                     {member.name}
                   </h3>
-                  <p className="text-sm font-medium text-[#1F2933]/70 dark:text-[#A0B0C4] truncate">
+                  <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] truncate mt-0.5">
                     {member.relation}
                   </p>
                 </button>
@@ -382,83 +372,83 @@ export const AddReading: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 2: THREE GIANT TILES (Blood Pressure, Sugar, Weight) */}
+        {/* STEP 2: THREE GIANT TILES */}
         {step === 2 && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            <div className="text-center my-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0F5C5C] dark:text-[#12B5A6] bg-[#E7F3F3] dark:bg-[#12B5A6]/20 px-3 py-1 rounded-full">
+          <div className="space-y-5 animate-in fade-in duration-150">
+            <div className="text-center">
+              <span className="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF]">
                 {currentMember?.name}
               </span>
-              <h2 className="text-3xl font-black text-[#0F5C5C] dark:text-[#12B5A6] mt-2">
+              <h2 className="text-[28px] font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight mt-2">
                 {language === 'hi' ? 'क्या नापा है?' : 'What did you check?'}
               </h2>
-              <p className="text-base text-[#1F2933]/70 dark:text-[#A0B0C4] font-semibold mt-1">
+              <p className="text-sm text-[#64748B] dark:text-[#A1A1AA] font-medium mt-1">
                 {language === 'hi' ? 'नीचे से एक विकल्प चुनें' : 'Choose one of the 3 tests below'}
               </p>
             </div>
 
-            <div className="space-y-4 mt-6">
-              {/* Tile 1: Blood Pressure */}
+            <div className="space-y-3.5">
               <button
                 type="button"
                 onClick={() => {
+                  if (readingType !== 'bp') setRemark('');
                   setReadingType('bp');
                   setStep(3);
                 }}
-                className="w-full min-h-[96px] p-5 rounded-[26px] bg-white dark:bg-[#0E1B2C] border-2 border-[#0F5C5C]/20 dark:border-white/10 hover:border-[#0F5C5C] dark:hover:border-[#12B5A6] flex items-center gap-4 text-left shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+                className="card-apple w-full min-h-[92px] p-5 hover:border-[#0D9488] flex items-center gap-4 text-left active:scale-[0.98] transition-all cursor-pointer"
               >
-                <div className="w-16 h-16 rounded-[20px] bg-[#FEEEEE] dark:bg-[#D64545]/20 text-[#D64545] flex items-center justify-center shrink-0">
-                  <Heart className="w-9 h-9 fill-[#D64545]" />
+                <div className="w-14 h-14 rounded-2xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 text-[#EF4444] flex items-center justify-center shrink-0">
+                  <Heart className="w-7 h-7 fill-current" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-[#1F2933] dark:text-white">
+                  <h3 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC]">
                     {language === 'hi' ? 'रक्तचाप (Blood Pressure)' : 'Blood Pressure (BP)'}
                   </h3>
-                  <p className="text-base font-semibold text-[#1F2933]/70 dark:text-[#A0B0C4]">
+                  <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA]">
                     {language === 'hi' ? 'ऊपर और नीचे की संख्या (उदा. 120/80)' : 'Upper and Lower numbers (e.g. 120 / 80)'}
                   </p>
                 </div>
               </button>
 
-              {/* Tile 2: Blood Sugar */}
               <button
                 type="button"
                 onClick={() => {
+                  if (readingType !== 'sugar') setRemark('');
                   setReadingType('sugar');
                   setStep(3);
                 }}
-                className="w-full min-h-[96px] p-5 rounded-[26px] bg-white dark:bg-[#0E1B2C] border-2 border-[#0F5C5C]/20 dark:border-white/10 hover:border-[#0F5C5C] dark:hover:border-[#12B5A6] flex items-center gap-4 text-left shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+                className="card-apple w-full min-h-[92px] p-5 hover:border-[#0D9488] flex items-center gap-4 text-left active:scale-[0.98] transition-all cursor-pointer"
               >
-                <div className="w-16 h-16 rounded-[20px] bg-[#E8F7EE] dark:bg-[#1E8E4E]/20 text-[#1E8E4E] flex items-center justify-center shrink-0">
-                  <Activity className="w-9 h-9" strokeWidth={2.5} />
+                <div className="w-14 h-14 rounded-2xl bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#14B8A6] flex items-center justify-center shrink-0">
+                  <Activity className="w-7 h-7" strokeWidth={2.2} />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-[#1F2933] dark:text-white">
+                  <h3 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC]">
                     {language === 'hi' ? 'ब्लड शुगर (Blood Sugar)' : 'Blood Sugar'}
                   </h3>
-                  <p className="text-base font-semibold text-[#1F2933]/70 dark:text-[#A0B0C4]">
+                  <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA]">
                     {language === 'hi' ? 'खाली पेट या खाने के बाद (उदा. 110)' : 'Fasting or After food (e.g. 110 mg/dL)'}
                   </p>
                 </div>
               </button>
 
-              {/* Tile 3: Weight */}
               <button
                 type="button"
                 onClick={() => {
+                  if (readingType !== 'weight') setRemark('');
                   setReadingType('weight');
                   setStep(3);
                 }}
-                className="w-full min-h-[96px] p-5 rounded-[26px] bg-white dark:bg-[#0E1B2C] border-2 border-[#0F5C5C]/20 dark:border-white/10 hover:border-[#0F5C5C] dark:hover:border-[#12B5A6] flex items-center gap-4 text-left shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+                className="card-apple w-full min-h-[92px] p-5 hover:border-[#0D9488] flex items-center gap-4 text-left active:scale-[0.98] transition-all cursor-pointer"
               >
-                <div className="w-16 h-16 rounded-[20px] bg-[#EBF3FF] dark:bg-[#2563EB]/20 text-[#2563EB] flex items-center justify-center shrink-0">
-                  <Scale className="w-9 h-9" strokeWidth={2.5} />
+                <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] flex items-center justify-center shrink-0">
+                  <Scale className="w-7 h-7" strokeWidth={2.2} />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-[#1F2933] dark:text-white">
+                  <h3 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC]">
                     {language === 'hi' ? 'शरीर का वज़न (Weight)' : 'Body Weight'}
                   </h3>
-                  <p className="text-base font-semibold text-[#1F2933]/70 dark:text-[#A0B0C4]">
+                  <p className="text-sm font-medium text-[#64748B] dark:text-[#A1A1AA]">
                     {language === 'hi' ? 'किलोग्राम में (उदा. 68.5 kg)' : 'In Kilograms (e.g. 68.5 kg)'}
                   </p>
                 </div>
@@ -467,87 +457,84 @@ export const AddReading: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 3: CUSTOM LARGE NUMBER PAD & ENTRY */}
+        {/* STEP 3: NUMBER PAD & ENTRY */}
         {step === 3 && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            {/* Header info */}
-            <div className="flex items-center justify-between bg-white dark:bg-[#0E1B2C] px-4 py-2.5 rounded-2xl border border-[#0F5C5C]/15 dark:border-white/10 shadow-2xs">
-              <span className="font-extrabold text-[#0F5C5C] dark:text-[#12B5A6] text-base">
-                👤 {currentMember?.name}
+            <div className="card-apple flex items-center justify-between px-4 py-3">
+              <span className="font-bold text-[#0E1B2C] dark:text-[#F8FAFC] text-sm flex items-center gap-2">
+                <UserIcon className="w-4 h-4 text-[#0D9488] dark:text-[#14B8A6]" />
+                <span>{currentMember?.name}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="text-xs font-bold text-[#FF7A59] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#FF6B2B] hover:underline cursor-pointer"
               >
                 {language === 'hi' ? 'जांच बदलें' : 'Change test'}
               </button>
             </div>
 
-            {/* Error banner */}
             {formError && (
-              <div className="p-3.5 rounded-2xl bg-[#FEEEEE] dark:bg-[#D64545]/20 border-2 border-[#D64545] text-[#D64545] dark:text-[#FF8080] font-bold text-center">
+              <div className="p-3.5 rounded-2xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 border border-[#EF4444]/30 text-[#B91C1C] dark:text-[#FCA5A5] font-semibold text-sm text-center">
                 {formError}
               </div>
             )}
 
-            {/* Voice Input "Say it" button */}
-            <VoiceInput onParsedResult={handleVoiceResult} targetType={readingType} />
+            {voiceInputEnabled && (
+              <VoiceInput onParsedResult={handleVoiceResult} targetType={readingType} />
+            )}
 
-            {/* INPUT FIELDS: SPECIFIC TO READING TYPE */}
+            {/* BP ENTRY */}
             {readingType === 'bp' && (
-              <div className="card-soft p-4 md:p-5 bg-white dark:bg-[#0E1B2C] border border-black/8 dark:border-white/10 shadow-sm space-y-3">
+              <div className="card-apple p-4 sm:p-5 space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  {/* Upper (Systolic) */}
                   <div
                     onClick={() => setActiveBpField('systolic')}
                     className={`p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all ${
                       activeBpField === 'systolic'
-                        ? 'border-[#0F5C5C] dark:border-[#12B5A6] bg-[#E7F3F3] dark:bg-[#12B5A6]/20 ring-4 ring-[#0F5C5C]/15 dark:ring-[#12B5A6]/20'
-                        : 'border-[#0F5C5C]/20 dark:border-white/10 bg-[#F9FAFA] dark:bg-[#142234]'
+                        ? 'border-[#0D9488] bg-[#E6F7F5] dark:bg-[#0D9488]/20 ring-4 ring-[#0D9488]/15'
+                        : 'border-slate-900/[0.08] dark:border-[#222224] bg-[#F8FAFC] dark:bg-[#141414]'
                     }`}
                   >
-                    <p className="text-xs font-bold uppercase text-[#1F2933]/70 dark:text-[#A0B0C4]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
                       {language === 'hi' ? 'ऊपर (Upper)' : 'Upper (Systolic)'}
                     </p>
-                    <p className="text-4xl md:text-5xl font-black text-[#0F5C5C] dark:text-[#12B5A6] h-12 flex items-center justify-center">
-                      {systolic || <span className="opacity-25 font-light">120</span>}
+                    <p className="text-4xl md:text-5xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] h-12 flex items-center justify-center tabular-nums mt-1">
+                      {systolic || <span className="opacity-25 font-normal">120</span>}
                     </p>
-                    <span className="text-xs font-semibold text-[#1F2933]/60 dark:text-[#7E90A5]">mmHg</span>
+                    <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">mmHg</span>
                   </div>
 
-                  {/* Lower (Diastolic) */}
                   <div
                     onClick={() => setActiveBpField('diastolic')}
                     className={`p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all ${
                       activeBpField === 'diastolic'
-                        ? 'border-[#FF7A59] bg-[#FFF2F0] dark:bg-[#FF6B4A]/20 ring-4 ring-[#FF7A59]/15'
-                        : 'border-[#0F5C5C]/20 dark:border-white/10 bg-[#F9FAFA] dark:bg-[#142234]'
+                        ? 'border-[#FF6B2B] bg-[#FFF3ED] dark:bg-[#FF6B2B]/15 ring-4 ring-[#FF6B2B]/15'
+                        : 'border-slate-900/[0.08] dark:border-[#222224] bg-[#F8FAFC] dark:bg-[#141414]'
                     }`}
                   >
-                    <p className="text-xs font-bold uppercase text-[#1F2933]/70 dark:text-[#A0B0C4]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
                       {language === 'hi' ? 'नीचे (Lower)' : 'Lower (Diastolic)'}
                     </p>
-                    <p className="text-4xl md:text-5xl font-black text-[#FF7A59] h-12 flex items-center justify-center">
-                      {diastolic || <span className="opacity-25 font-light">80</span>}
+                    <p className="text-4xl md:text-5xl font-extrabold text-[#FF6B2B] h-12 flex items-center justify-center tabular-nums mt-1">
+                      {diastolic || <span className="opacity-25 font-normal">80</span>}
                     </p>
-                    <span className="text-xs font-semibold text-[#1F2933]/60 dark:text-[#7E90A5]">mmHg</span>
+                    <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">mmHg</span>
                   </div>
                 </div>
 
-                {/* Optional Pulse */}
                 <div
                   onClick={() => setActiveBpField('pulse')}
-                  className={`p-3 rounded-2xl border text-center cursor-pointer flex items-center justify-between px-4 transition-all ${
+                  className={`p-3.5 rounded-2xl border cursor-pointer flex items-center justify-between transition-all ${
                     activeBpField === 'pulse'
-                      ? 'border-[#0F5C5C] dark:border-[#12B5A6] bg-[#E7F3F3] dark:bg-[#12B5A6]/20 ring-2 ring-[#0F5C5C]/15'
-                      : 'border-[#0F5C5C]/15 dark:border-white/10 bg-white dark:bg-[#142234]'
+                      ? 'border-[#0D9488] bg-[#E6F7F5] dark:bg-[#0D9488]/20 ring-2 ring-[#0D9488]/15'
+                      : 'border-slate-900/[0.08] dark:border-[#222224] bg-[#F8FAFC] dark:bg-[#141414]'
                   }`}
                 >
-                  <span className="text-sm font-bold text-[#1F2933]/80 dark:text-[#A0B0C4]">
+                  <span className="text-sm font-semibold text-[#64748B] dark:text-[#A1A1AA]">
                     {language === 'hi' ? 'नाड़ी की गति (Pulse / धड़कन)' : 'Pulse (Heart rate) - Optional'}
                   </span>
-                  <span className="text-2xl font-black text-[#0F5C5C] dark:text-[#12B5A6]">
+                  <span className="text-xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] tabular-nums">
                     {pulse ? `${pulse} bpm` : '---'}
                   </span>
                 </div>
@@ -556,13 +543,12 @@ export const AddReading: React.FC = () => {
 
             {/* SUGAR ENTRY */}
             {readingType === 'sugar' && (
-              <div className="card-soft p-4 md:p-5 bg-white dark:bg-[#0E1B2C] border border-black/8 dark:border-white/10 shadow-sm space-y-4">
-                {/* Big Context Selector (3 choices) */}
+              <div className="card-apple p-4 sm:p-5 space-y-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1F2933]/70 dark:text-[#A0B0C4] mb-2 text-center">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2 text-center">
                     {language === 'hi' ? 'कब नापा गया था?' : 'When was this taken?'}
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#F2F2F7] dark:bg-[#141414]">
                     {(
                       [
                         { id: 'fasting', en: 'Before food', hi: 'खाली पेट' },
@@ -574,10 +560,10 @@ export const AddReading: React.FC = () => {
                         key={c.id}
                         type="button"
                         onClick={() => setSugarContext(c.id)}
-                        className={`min-h-[54px] px-2 py-1.5 rounded-2xl text-sm font-extrabold text-center transition-all cursor-pointer ${
+                        className={`min-h-[48px] px-2 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                           sugarContext === c.id
-                            ? 'bg-[#0F5C5C] dark:bg-[#12B5A6] text-white dark:text-[#0E1B2C] shadow-md'
-                            : 'bg-[#F2F6F6] dark:bg-[#17263A] text-[#0F5C5C] dark:text-[#A0B0C4] hover:bg-[#E7F3F3] dark:hover:bg-[#1F334D]'
+                            ? 'bg-[#0D9488] text-white shadow-xs'
+                            : 'text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0E1B2C] dark:hover:text-white'
                         }`}
                       >
                         {language === 'hi' ? c.hi : c.en}
@@ -586,16 +572,15 @@ export const AddReading: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Big Sugar Display Box */}
-                <div className="p-4 rounded-2xl bg-[#E7F3F3] dark:bg-[#102336] border-2 border-[#0F5C5C] dark:border-[#12B5A6] text-center">
-                  <p className="text-xs font-bold uppercase text-[#0F5C5C] dark:text-[#12B5A6]">
+                <div className="p-5 rounded-2xl bg-[#E6F7F5] dark:bg-[#0D9488]/15 border border-[#0D9488]/30 text-center">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0D9488] dark:text-[#2DD4BF]">
                     {language === 'hi' ? 'शुगर का स्तर' : 'Blood Sugar Value'}
                   </p>
                   <div className="flex items-baseline justify-center gap-2 my-1">
-                    <span className="text-5xl font-black text-[#0F5C5C] dark:text-white">
-                      {sugar || <span className="opacity-25 font-light">120</span>}
+                    <span className="text-5xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] tabular-nums">
+                      {sugar || <span className="opacity-25 font-normal">120</span>}
                     </span>
-                    <span className="text-xl font-bold text-[#0F5C5C] dark:text-[#12B5A6]">mg/dL</span>
+                    <span className="text-lg font-semibold text-[#0D9488] dark:text-[#2DD4BF]">mg/dL</span>
                   </div>
                 </div>
               </div>
@@ -603,38 +588,48 @@ export const AddReading: React.FC = () => {
 
             {/* WEIGHT ENTRY */}
             {readingType === 'weight' && (
-              <div className="card-soft p-4 md:p-5 bg-white dark:bg-[#0E1B2C] border border-black/8 dark:border-white/10 shadow-sm space-y-3">
-                <div className="p-4 rounded-2xl bg-[#E7F3F3] dark:bg-[#102336] border-2 border-[#0F5C5C] dark:border-[#12B5A6] text-center">
-                  <p className="text-xs font-bold uppercase text-[#0F5C5C] dark:text-[#12B5A6]">
+              <div className="card-apple p-4 sm:p-5">
+                <div className="p-5 rounded-2xl bg-[#E6F7F5] dark:bg-[#0D9488]/15 border border-[#0D9488]/30 text-center">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0D9488] dark:text-[#2DD4BF]">
                     {language === 'hi' ? 'वज़न (Weight in kg)' : 'Weight in Kilograms'}
                   </p>
                   <div className="flex items-baseline justify-center gap-2 my-1">
-                    <span className="text-5xl font-black text-[#0F5C5C] dark:text-white">
-                      {weightKg || <span className="opacity-25 font-light">70.0</span>}
+                    <span className="text-5xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] tabular-nums">
+                      {weightKg || <span className="opacity-25 font-normal">70.0</span>}
                     </span>
-                    <span className="text-xl font-bold text-[#0F5C5C] dark:text-[#12B5A6]">kg</span>
+                    <span className="text-lg font-semibold text-[#0D9488] dark:text-[#2DD4BF]">kg</span>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* DATE & TIME (Defaults to LIVE IST, with "Change" toggle) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2 text-sm text-[#1F2933]/80 dark:text-white/80">
-              <div className="flex items-center gap-2 font-bold min-w-0">
-                <Clock className="w-4 h-4 text-[#0F5C5C] dark:text-[#12B5A6] shrink-0" />
-                <span className="truncate">
+            {/* CONTEXTUAL PRO TIP & REMARKS (BP & SUGAR) */}
+            {(readingType === 'bp' || readingType === 'sugar') && (
+              <ProTipRemarksCard
+                type={readingType}
+                value={remark}
+                onChange={setRemark}
+                language={language}
+              />
+            )}
+
+            {/* DATE & TIME */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">
+              <div className="flex items-center gap-1.5 min-w-0 tabular-nums">
+                <Clock className="w-4 h-4 text-[#0D9488] dark:text-[#14B8A6] shrink-0" />
+                <span className="truncate font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]">
                   {isCustomTime
                     ? formatStoredToIST(takenAt, language)
                     : formatLiveIST(liveTime, language, true)}
                 </span>
                 {!isCustomTime && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8F8F1] dark:bg-[#1FA971]/20 text-[#1FA971] text-[10px] font-black uppercase tracking-wider shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1FA971] animate-pulse" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7] text-[10px] font-semibold uppercase tracking-wide shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
                     <span>LIVE IST</span>
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0">
                 {isCustomTime && (
                   <button
                     type="button"
@@ -645,7 +640,7 @@ export const AddReading: React.FC = () => {
                       setLiveTime(now);
                       setTakenAt(getISTDateTimeLocal(now));
                     }}
-                    className="text-xs font-bold text-[#FF6B4A] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#FF6B2B] hover:underline cursor-pointer"
                   >
                     {language === 'hi' ? 'लाइव समय रीसेट करें' : 'Reset to Live'}
                   </button>
@@ -653,22 +648,26 @@ export const AddReading: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowDatePicker(!showDatePicker)}
-                  className="text-xs font-bold text-[#0F5C5C] dark:text-[#12B5A6] underline cursor-pointer"
+                  className="text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF] hover:underline cursor-pointer"
                 >
                   {showDatePicker
-                    ? (language === 'hi' ? 'छुपाएं' : 'Hide')
-                    : (language === 'hi' ? 'तारीख/समय बदलें' : 'Change date/time')}
+                    ? language === 'hi'
+                      ? 'छुपाएं'
+                      : 'Hide'
+                    : language === 'hi'
+                    ? 'तारीख/समय बदलें'
+                    : 'Change date/time'}
                 </button>
               </div>
             </div>
 
             {showDatePicker && (
-              <div className="p-3 bg-white dark:bg-[#17263A] rounded-2xl border border-[#0F5C5C]/20 dark:border-white/10 shadow-xs space-y-1.5">
+              <div className="card-apple p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="time-picker" className="block text-xs font-bold text-[#1F2933] dark:text-white">
+                  <label htmlFor="time-picker" className="block text-xs font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]">
                     {language === 'hi' ? 'माप का सही समय चुनें (IST):' : 'Select measurement date & time (IST):'}
                   </label>
-                  <span className="text-[10px] font-bold text-[#7E90A5]">
+                  <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#A1A1AA]">
                     IST (UTC+5:30)
                   </span>
                 </div>
@@ -681,12 +680,11 @@ export const AddReading: React.FC = () => {
                     setTakenAt(e.target.value);
                     setIsCustomTime(true);
                   }}
-                  className="w-full p-2.5 rounded-xl border border-black/20 dark:border-white/20 bg-white dark:bg-[#0E1B2C] text-[#0E1B2C] dark:text-white text-base font-bold"
+                  className="w-full p-2.5 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] text-sm font-semibold tabular-nums"
                 />
               </div>
             )}
 
-            {/* CUSTOM NUMBER PAD */}
             <NumberPad
               onDigit={handleDigit}
               onBackspace={handleBackspace}
@@ -694,13 +692,12 @@ export const AddReading: React.FC = () => {
               allowDecimal={readingType === 'weight'}
             />
 
-            {/* ONE HUGE SAVE BUTTON */}
             <div className="pt-2">
               <BigButton
                 variant="coral"
                 loading={saving}
                 onClick={handleSave}
-                icon={<Check className="w-8 h-8" strokeWidth={3} />}
+                icon={<Check className="w-7 h-7" strokeWidth={2.75} />}
               >
                 {language === 'hi' ? 'माप सुरक्षित करें (Save)' : 'Save Reading'}
               </BigButton>
@@ -708,26 +705,26 @@ export const AddReading: React.FC = () => {
           </div>
         )}
 
-        {/* VALIDATION WARNING DIALOG (Friendly) */}
+        {/* VALIDATION WARNING DIALOG */}
         {validationWarning && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-sm rounded-[28px] bg-[#FFF9F0] dark:bg-[#0E1B2C] border-2 border-[#E0A100] p-6 shadow-2xl text-center">
-              <div className="w-16 h-16 rounded-full bg-[#FEF8E7] dark:bg-[#E0A100]/20 text-[#C58500] dark:text-[#FFB020] flex items-center justify-center mx-auto mb-3">
-                <AlertTriangle className="w-9 h-9" strokeWidth={2.5} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+            <div className="card-apple w-full max-w-sm p-6 shadow-2xl text-center">
+              <div className="w-14 h-14 rounded-2xl bg-[#FEF3C7] dark:bg-[#F59E0B]/20 text-[#B45309] dark:text-[#FCD34D] flex items-center justify-center mx-auto mb-3">
+                <AlertTriangle className="w-8 h-8" strokeWidth={2.2} />
               </div>
-              <h3 className="text-2xl font-black text-[#1F2933] dark:text-white">
+              <h3 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC]">
                 {language === 'hi' ? 'एक बार जांच लें' : 'Please check the number'}
               </h3>
-              <p className="text-lg font-bold text-[#8A5800] dark:text-[#F3C465] mt-2">
+              <p className="text-base font-semibold text-[#B45309] dark:text-[#FCD34D] mt-2">
                 {validationWarning}
               </p>
-              <p className="text-sm text-[#1F2933]/70 dark:text-[#A0B0C4] mt-2 font-medium">
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA] mt-2 font-medium">
                 {language === 'hi'
                   ? 'यदि मशीन में यही संख्या दिख रही है, तो आप पुष्टि करके आगे बढ़ सकते हैं।'
                   : 'If this matches your monitor screen exactly, tap confirm to save.'}
               </p>
 
-              <div className="mt-6 space-y-3">
+              <div className="mt-5 space-y-2.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -735,14 +732,14 @@ export const AddReading: React.FC = () => {
                     setValidationWarning(null);
                     setTimeout(handleSave, 50);
                   }}
-                  className="w-full min-h-[58px] rounded-[20px] bg-[#0F5C5C] dark:bg-[#12B5A6] text-white text-lg font-bold cursor-pointer hover:opacity-90 active:scale-98"
+                  className="w-full min-h-[52px] rounded-2xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-base font-semibold cursor-pointer active:scale-[0.98]"
                 >
                   {language === 'hi' ? 'हाँ, यह संख्या सही है' : 'Yes, this number is correct'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setValidationWarning(null)}
-                  className="w-full min-h-[52px] rounded-[18px] bg-white dark:bg-[#17263A] border border-[#0F5C5C]/30 dark:border-white/20 text-[#0F5C5C] dark:text-[#12B5A6] text-base font-bold cursor-pointer hover:opacity-90 active:scale-98"
+                  className="w-full min-h-[48px] rounded-2xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] text-sm font-semibold cursor-pointer active:scale-[0.98]"
                 >
                   {language === 'hi' ? 'संख्या बदलें' : 'Let me re-enter'}
                 </button>
@@ -751,7 +748,6 @@ export const AddReading: React.FC = () => {
           </div>
         )}
 
-        {/* PAYWALL SHEET */}
         <PaywallSheet
           isOpen={paywall.isOpen}
           onClose={() => setPaywall((p) => ({ ...p, isOpen: false }))}

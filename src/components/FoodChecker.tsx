@@ -31,13 +31,13 @@ export const FoodChecker: React.FC = () => {
     const s = status === 'amber' ? 'yellow' : status;
     switch (s) {
       case 'green':
-        return <CheckCircle2 className="w-6 h-6 text-[#1E8E4E] shrink-0" strokeWidth={2.5} />;
+        return <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" strokeWidth={2.2} />;
       case 'yellow':
-        return <AlertTriangle className="w-6 h-6 text-[#C58500] shrink-0" strokeWidth={2.5} />;
+        return <AlertTriangle className="w-5 h-5 text-[#F59E0B] shrink-0" strokeWidth={2.2} />;
       case 'red':
-        return <AlertOctagon className="w-6 h-6 text-[#D64545] shrink-0" strokeWidth={2.5} />;
+        return <AlertOctagon className="w-5 h-5 text-[#EF4444] shrink-0" strokeWidth={2.2} />;
       default:
-        return <CheckCircle2 className="w-6 h-6 text-[#1E8E4E] shrink-0" strokeWidth={2.5} />;
+        return <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" strokeWidth={2.2} />;
     }
   };
 
@@ -46,51 +46,51 @@ export const FoodChecker: React.FC = () => {
     switch (s) {
       case 'green':
         return {
-          bg: 'bg-[#E8F7EE] border-[#1E8E4E]',
-          text: 'text-[#146636]',
+          bg: 'bg-[#DCFCE7] dark:bg-[#10B981]/15',
+          text: 'text-[#047857] dark:text-[#6EE7B7]',
           label: language === 'hi' ? 'अच्छा (Safe)' : 'Safe / Good',
         };
       case 'yellow':
         return {
-          bg: 'bg-[#FEF8E7] border-[#E0A100]',
-          text: 'text-[#8A5800]',
+          bg: 'bg-[#FEF3C7] dark:bg-[#F59E0B]/15',
+          text: 'text-[#B45309] dark:text-[#FCD34D]',
           label: language === 'hi' ? 'कम मात्रा (Moderate)' : 'Moderate portion',
         };
       case 'red':
         return {
-          bg: 'bg-[#FEEEEE] border-[#D64545]',
-          text: 'text-[#962525]',
-          label: language === 'hi' ? 'परहेज करें (Limit / Avoid)' : 'Limit / Avoid',
+          bg: 'bg-[#FEE2E2] dark:bg-[#EF4444]/15',
+          text: 'text-[#B91C1C] dark:text-[#FCA5A5]',
+          label: language === 'hi' ? 'परहेज करें (Limit)' : 'Limit / Avoid',
         };
       default:
         return {
-          bg: 'bg-[#E8F7EE] border-[#1E8E4E]',
-          text: 'text-[#146636]',
+          bg: 'bg-[#DCFCE7] dark:bg-[#10B981]/15',
+          text: 'text-[#047857] dark:text-[#6EE7B7]',
           label: language === 'hi' ? 'अच्छा (Safe)' : 'Safe / Good',
         };
     }
   };
 
   return (
-    <div className="card-wellness p-5 md:p-6 bg-white dark:bg-[#0E1B2C] border border-black/10 dark:border-white/10">
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-12 h-12 rounded-2xl bg-[#E7F3F3] dark:bg-[#12B5A6]/20 text-[#0F5C5C] dark:text-[#5EEAD4] flex items-center justify-center">
-          <Utensils className="w-6 h-6" strokeWidth={2.5} />
+    <div className="card-apple p-5 sm:p-6">
+      <div className="flex items-center gap-3 mb-4">
+        <div className="w-10 h-10 rounded-xl bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#14B8A6] flex items-center justify-center shrink-0">
+          <Utensils className="w-5 h-5" strokeWidth={2} />
         </div>
         <div>
-          <h3 className="text-xl md:text-2xl font-black text-[#1F2933] dark:text-white">
-            {language === 'hi' ? 'खाने की जांच (Traffic-Light Guide)' : 'Check a Food'}
+          <h3 className="text-[17px] font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
+            {language === 'hi' ? 'भारतीय आहार जांच (Food Safety Guide)' : 'Indian Food Safety Checker'}
           </h3>
-          <p className="text-sm font-medium text-[#1F2933]/70 dark:text-[#A0B2C6]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">
             {language === 'hi'
               ? 'देखें क्या खाना BP और शुगर के लिए अनुकूल है'
-              : 'Elder-friendly guidance for BP & Sugar'}
+              : 'Elder-friendly guidance for diabetes & blood pressure'}
           </p>
         </div>
       </div>
 
-      {/* Large accessible search input */}
-      <div className="relative my-4">
+      {/* iOS Search Input */}
+      <div className="relative mb-4">
         <label htmlFor="food-search" className="sr-only">
           Search food
         </label>
@@ -102,16 +102,16 @@ export const FoodChecker: React.FC = () => {
           placeholder={
             language === 'hi'
               ? 'खोजें: पराठा, खीर, करेला, चाय...'
-              : 'Search: Paratha, Karela, Rice, Fruit, Chai...'
+              : 'Search Indian meals: Dal, Roti, Paratha, Karela, Rice...'
           }
-          className="w-full min-h-[58px] rounded-[20px] bg-[#F7F9FA] dark:bg-[#17263A] border-2 border-[#0F5C5C]/20 dark:border-white/15 pl-12 pr-4 text-lg font-bold text-[#1F2933] dark:text-white placeholder:text-[#1F2933]/50 dark:placeholder:text-[#A0B2C6]/60 focus:border-[#0F5C5C] focus:bg-white dark:focus:bg-[#17263A]"
+          className="w-full min-h-[50px] rounded-2xl bg-[#F2F2F7] dark:bg-[#141414] border border-slate-900/[0.08] dark:border-[#222224] pl-11 pr-16 text-sm sm:text-base font-medium text-[#0E1B2C] dark:text-[#F8FAFC] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0D9488] focus:bg-white dark:focus:bg-[#141414] transition-all"
         />
-        <Search className="w-6 h-6 text-[#0F5C5C] dark:text-[#5EEAD4] absolute left-4 top-1/2 -translate-y-1/2" />
+        <Search className="w-5 h-5 text-[#64748B] dark:text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[#0F5C5C] dark:text-[#5EEAD4] hover:underline"
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF] hover:underline cursor-pointer"
           >
             Clear
           </button>
@@ -119,13 +119,13 @@ export const FoodChecker: React.FC = () => {
       </div>
 
       {/* Results List */}
-      <div className="space-y-3.5 mt-4">
+      <div className="divide-y divide-slate-900/[0.07] dark:divide-[#222224]">
         {loading ? (
-          <div className="p-4 text-center text-sm font-bold text-[#0F5C5C] dark:text-[#5EEAD4]">
+          <div className="p-4 text-center text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF]">
             Checking food info...
           </div>
         ) : foods.length === 0 ? (
-          <div className="p-4 text-center text-base font-bold text-[#1F2933]/60 dark:text-[#A0B2C6] bg-[#F7F9FA] dark:bg-[#17263A] rounded-2xl">
+          <div className="p-5 text-center text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] bg-[#F8FAFC] dark:bg-[#141414] rounded-2xl">
             {language === 'hi'
               ? 'कोई भोजन नहीं मिला। कृपया दूसरा नाम लिखकर देखें।'
               : 'No matching foods found. Try searching simple words like Dal, Rice, Tea.'}
@@ -134,29 +134,26 @@ export const FoodChecker: React.FC = () => {
           foods.map((food) => {
             const badge = getTrafficBadge(food.status);
             return (
-              <div
-                key={food.id}
-                className="p-4 rounded-[20px] border border-black/10 dark:border-white/10 bg-[#FFFDF9] dark:bg-[#132032] hover:border-[#0F5C5C]/30 dark:hover:border-[#12B5A6]/40 transition-all"
-              >
-                <div className="flex items-start justify-between gap-3">
+              <div key={food.id} className="py-3.5 first:pt-1 last:pb-1">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-2">
                     {getTrafficIcon(food.status)}
-                    <h4 className="text-xl font-black text-[#1F2933] dark:text-white">
+                    <h4 className="text-base font-bold text-[#0E1B2C] dark:text-[#F8FAFC]">
                       {language === 'hi' && food.nameHi ? food.nameHi : food.name}
                     </h4>
                   </div>
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wide border ${badge.bg} ${badge.text}`}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${badge.bg} ${badge.text}`}
                   >
                     {badge.label}
                   </span>
                 </div>
 
-                <p className="text-base font-extrabold text-[#0F5C5C] dark:text-[#5EEAD4] mt-2">
-                  👉 {language === 'hi' ? food.portionAdviceHi : food.portionAdvice}
+                <p className="text-sm font-semibold text-[#0D9488] dark:text-[#2DD4BF] mt-1.5">
+                  {language === 'hi' ? food.portionAdviceHi : food.portionAdvice}
                 </p>
 
-                <p className="text-sm font-medium text-[#1F2933]/80 dark:text-[#A0B2C6] mt-1">
+                <p className="text-xs sm:text-sm font-medium text-[#64748B] dark:text-[#A1A1AA] mt-0.5">
                   {language === 'hi' ? food.noteHi : food.note}
                 </p>
               </div>
@@ -165,7 +162,7 @@ export const FoodChecker: React.FC = () => {
         )}
       </div>
 
-      <p className="text-xs text-[#1F2933]/60 dark:text-[#7E90A5] mt-4 text-center italic">
+      <p className="text-[11px] text-[#94A3B8] mt-4 text-center italic">
         {language === 'hi'
           ? 'केवल रिकॉर्ड और जानकारी के लिए। यह डॉक्टरी सलाह नहीं है।'
           : 'For tracking only. Not medical advice. Always check with your doctor.'}

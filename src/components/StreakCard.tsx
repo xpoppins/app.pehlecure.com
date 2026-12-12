@@ -1,4 +1,4 @@
-import { Award, Flame, Sparkles } from 'lucide-react';
+import { Award, Check, Flame } from 'lucide-react';
 import React from 'react';
 import { usePreferences } from '../context/PreferencesContext';
 
@@ -20,44 +20,43 @@ export const StreakCard: React.FC<StreakCardProps> = ({ streakDays = 5 }) => {
   ];
 
   return (
-    <div className="card-wellness p-5 bg-gradient-to-br from-[#FFF8EE] to-[#FFF0E2] dark:from-[#241A0E] dark:to-[#1C140A] border border-[#FFB020]/25 dark:border-[#FFB020]/35 transition-colors">
+    <div className="card-apple p-5 transition-colors">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#FF6B4A] to-[#FFB020] text-white flex items-center justify-center shadow-md shadow-[#FF6B4A]/25 shrink-0">
-            <Flame className="w-7 h-7 fill-white" />
+          <div className="w-11 h-11 rounded-2xl bg-[#FFF1EB] dark:bg-[#FF6B2B]/15 text-[#FF6B2B] flex items-center justify-center shrink-0">
+            <Flame className="w-6 h-6 fill-current" />
           </div>
           <div>
-            <h4 className="text-xl font-black text-[#0E1B2C] dark:text-white font-heading">
-              {streakDays} {language === 'hi' ? 'दिनों का स्वास्थ्य सिलसिला' : 'Days in a Row!'}
+            <h4 className="text-base sm:text-lg font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tabular-nums">
+              {streakDays} {language === 'hi' ? 'दिनों का सिलसिला' : 'Days in a Row'}
             </h4>
-            <p className="text-xs font-bold text-[#8A5800] dark:text-[#FFB020]">
+            <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
               {language === 'hi'
-                ? 'लगातार 5 दिनों से सेहत का ख्याल रख रहे हैं'
+                ? 'नियमित जांच सेहत को बेहतर रखती है'
                 : 'Consistent daily tracking helps you & your doctor'}
             </p>
           </div>
         </div>
 
-        <div className="px-3 py-1.5 rounded-full bg-white dark:bg-[#2A1D0E] text-[#FF6B4A] dark:text-[#FF8A6A] border border-[#FF6B4A]/20 dark:border-[#FF6B4A]/35 text-xs font-black shrink-0 flex items-center gap-1 shadow-2xs">
-          <Award className="w-4 h-4" />
+        <div className="px-2.5 py-1 rounded-full bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#047857] dark:text-emerald-300 text-xs font-semibold shrink-0 flex items-center gap-1">
+          <Award className="w-3.5 h-3.5" />
           <span>Active</span>
         </div>
       </div>
 
-      {/* Week day circles */}
-      <div className="flex items-center justify-between gap-1.5 mt-4 pt-3 border-t border-[#FFB020]/20 dark:border-[#FFB020]/30">
+      <div className="flex items-center justify-between gap-1.5 mt-4 pt-3.5 border-t border-slate-900/[0.07] dark:border-[#222224]">
         {days.map((d, idx) => (
           <div key={idx} className="flex flex-col items-center gap-1">
             <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black transition-all ${
+              className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                 d.active
-                  ? 'bg-[#FF6B4A] text-white shadow-xs'
-                  : 'bg-white/80 dark:bg-white/10 border border-black/10 dark:border-white/15 text-[#7E90A5] dark:text-[#A0B2C6]'
+                  ? 'bg-[#0D9488] text-white'
+                  : 'bg-[#F2F2F7] dark:bg-[#141414] text-[#94A3B8]'
               }`}
             >
-              {d.active ? '✓' : d.label}
+              {d.active ? <Check className="w-4 h-4" strokeWidth={2.5} /> : d.label}
             </div>
-            <span className="text-[10px] font-bold text-[#7E90A5] dark:text-[#A0B2C6]">{d.label}</span>
+            <span className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA]">{d.label}</span>
           </div>
         ))}
       </div>

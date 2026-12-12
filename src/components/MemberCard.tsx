@@ -2,6 +2,7 @@ import { ChevronRight, Plus, User as UserIcon } from 'lucide-react';
 import React from 'react';
 import { usePreferences } from '../context/PreferencesContext';
 import { Member, Reading } from '../types';
+import { MemberAvatar } from './MemberAvatar';
 import { StatusChip } from './StatusCard';
 
 interface MemberCardProps {
@@ -18,16 +19,6 @@ export const MemberCard: React.FC<MemberCardProps> = ({
   selected = false,
 }) => {
   const { language } = usePreferences();
-
-  // Consistent pleasant avatar background colors
-  const avatarColors = [
-    'bg-[#0F5C5C] text-white',
-    'bg-[#FF7A59] text-white',
-    'bg-[#3B82F6] text-white',
-    'bg-[#8B5CF6] text-white',
-  ];
-  const colorIndex = (member.name.charCodeAt(0) || 0) % avatarColors.length;
-  const avatarColor = avatarColors[colorIndex];
 
   // Friendly time ago representation
   const formatTimeAgo = (isoString?: string) => {
@@ -77,11 +68,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
       <div className="flex items-center justify-between gap-4">
         {/* Left: Avatar + Details */}
         <div className="flex items-center gap-4 min-w-0">
-          <div
-            className={`w-16 h-16 rounded-[20px] ${avatarColor} flex items-center justify-center text-2xl font-black shrink-0 shadow-sm`}
-          >
-            {member.name.charAt(0).toUpperCase()}
-          </div>
+          <MemberAvatar member={member} size="lg" isSelected={selected} />
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">

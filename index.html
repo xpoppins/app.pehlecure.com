@@ -2,27 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>Family Health Tracker</title>
-    <meta name="description" content="A warm, elder-friendly health notebook for families to track blood pressure, blood sugar, and weight with high-contrast accessibility and voice input." />
-    <meta property="og:title" content="Family Health Tracker" />
-    <meta property="og:description" content="A warm, elder-friendly health notebook for families to track blood pressure, blood sugar, and weight with high-contrast accessibility and voice input." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>pehleCURE — Family Health Summary</title>
+    <meta name="description" content="pehleCURE is a calm, elder-friendly family health notebook to track blood pressure, blood sugar, weight, and daily medications with clarity and accessibility." />
+    <meta property="og:title" content="pehleCURE — Family Health Summary" />
+    <meta property="og:description" content="pehleCURE is a calm, elder-friendly family health notebook to track blood pressure, blood sugar, weight, and daily medications with clarity and accessibility." />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="/assets/aistudio/pehleCURE_7590768f.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0E1B2C" />
+    <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#080E18" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="MEDITREE" />
-    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="pehleCURE" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/icons/ios/180.png" />
     <link rel="manifest" href="/manifest.json" />
+    <link rel="preload" as="image" href="/images/pehleai-guru.webp" type="image/webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,700&display=swap" rel="stylesheet" crossorigin="anonymous" />
     <script>
       (function() {
         try {
           var saved = localStorage.getItem('fht_theme');
-          var isDark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = saved ? saved === 'dark' : false;
           if (isDark) {
             document.documentElement.classList.add('dark');
           } else {
@@ -31,17 +36,9 @@
         } catch (e) {}
       })();
     </script>
-  
-  
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#0E1B2C">
-    <link rel="apple-touch-icon" href="/icons/ios/180.png">
-    <meta name="mobile-web-app-capable" content="yes">
-
   </head>
-  <body class="bg-[#FFF9F0] dark:bg-[#08101A] text-[#0E1B2C] dark:text-white antialiased selection:bg-[#FF6B4A] selection:text-white">
+  <body class="bg-[#F2F2F7] dark:bg-[#080E18] text-[#0E1B2C] dark:text-[#F8FAFC] antialiased selection:bg-[#0D9488] selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

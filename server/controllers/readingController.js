@@ -8,7 +8,7 @@ const { FREE_READINGS, currentPrice } = require('../config/plans');
 
 exports.addReading = async (req, res, next) => {
   try {
-    const { memberId, type, takenAt, note } = req.body;
+    const { memberId, type, takenAt, note, remark } = req.body;
     const access = await checkMemberAccess(req.user, memberId);
     if (!access.ok) return res.status(access.status).json({ message: access.message });
 
@@ -27,8 +27,11 @@ exports.addReading = async (req, res, next) => {
       }
     }
 
+    const rawNote = typeof note === 'string' ? note : typeof remark === 'string' ? remark : '';
+    const cleanNote = rawNote.trim().slice(0, 150);
+
     const data = {
-      memberId, familyId: req.user.familyId, type, note, takenAt: takenAt || new Date(), addedBy: req.user._id,
+      memberId, familyId: req.user.familyId, type, note: cleanNote, takenAt: takenAt || new Date(), addedBy: req.user._id,
     };
 
     if (type === 'bp') {
@@ -96,7 +99,47 @@ exports.updateReading = async (req, res, next) => {
     const access = await checkMemberAccess(req.user, reading.memberId);
     if (!access.ok) return res.status(access.status).json({ message: access.message });
 
-    const updated = await Reading.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const updates = {};
+    if (typeof req.body.note === 'string') {
+      updates.note = req.body.note.trim().slice(0, 150);
+    } else if (typeof req.body.remark === 'string') {
+      updates.note = req.body.remark.trim().slice(0, 150);
+    }
+    if (req.body.takenAt) updates.takenAt = req.body.takenAt;
+
+    if (reading.type === 'bp') {
+      const nextSys = req.body.systolic !== undefined ? Number(req.body.systolic) : reading.systolic;
+      const nextDia = req.body.diastolic !== undefined ? Number(req.body.diastolic) : reading.diastolic;
+      if (req.body.systolic !== undefined) updates.systolic = nextSys;
+      if (req.body.diastolic !== undefined) updates.diastolic = nextDia;
+      if (req.body.pulse !== undefined) updates.pulse = req.body.pulse ? Number(req.body.pulse) : undefined;
+      if (nextSys && nextDia) {
+        const s = bpStatus(nextSys, nextDia);
+        updates.status = s.status;
+        updates.statusText = s.text;
+      }
+    } else if (reading.type === 'sugar') {
+      const nextSugar = req.body.sugar !== undefined ? Number(req.body.sugar) : reading.sugar;
+      const nextContext = req.body.sugarContext || reading.sugarContext;
+      if (req.body.sugar !== undefined) updates.sugar = nextSugar;
+      if (req.body.sugarContext !== undefined) updates.sugarContext = nextContext;
+      if (nextSugar) {
+        const s = sugarStatus(nextSugar, nextContext);
+        updates.status = s.status;
+        updates.statusText = s.text;
+      }
+    } else if (reading.type === 'weight') {
+      if (req.body.weightKg !== undefined) updates.weightKg = Number(req.body.weightKg);
+    } else if (reading.type === 'pulse') {
+      if (req.body.pulse !== undefined) {
+        const nextPulse = Number(req.body.pulse);
+        updates.pulse = nextPulse;
+        updates.status = nextPulse >= 50 && nextPulse <= 100 ? 'green' : 'amber';
+        updates.statusText = updates.status === 'green' ? 'Resting heart rate healthy' : 'Resting pulse irregular';
+      }
+    }
+
+    const updated = await Reading.findByIdAndUpdate(req.params.id, updates, { new: true });
     res.json(updated);
   } catch (err) { next(err); }
 };

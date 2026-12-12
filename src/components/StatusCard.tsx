@@ -24,44 +24,44 @@ export const StatusCard: React.FC<StatusCardProps> = ({
 }) => {
   const { language } = usePreferences();
 
-  const normalizedStatus = status === 'amber' ? 'yellow' : (status || 'green');
+  const normalizedStatus = status === 'amber' ? 'yellow' : status || 'green';
 
   const configs = {
     green: {
-      bg: 'bg-[#E8F7EE]',
-      border: 'border-[#1E8E4E]',
-      textDark: 'text-[#146636]',
-      badgeBg: 'bg-[#1E8E4E]',
+      bg: 'bg-[#DCFCE7]/70 dark:bg-[#10B981]/15',
+      border: 'border-[#10B981]/40',
+      textDark: 'text-[#047857] dark:text-[#6EE7B7]',
+      badgeBg: 'bg-[#10B981]',
       badgeText: 'text-white',
-      word: language === 'hi' ? 'अच्छा' : 'Good',
-      icon: <CheckCircle2 className="w-9 h-9 text-[#1E8E4E] shrink-0" strokeWidth={2.5} />,
+      word: language === 'hi' ? 'अच्छा' : 'Optimal',
+      icon: <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0" strokeWidth={2.25} />,
     },
     yellow: {
-      bg: 'bg-[#FEF8E7]',
-      border: 'border-[#E0A100]',
-      textDark: 'text-[#8A5800]',
-      badgeBg: 'bg-[#C58500]',
+      bg: 'bg-[#FEF3C7]/75 dark:bg-[#F59E0B]/15',
+      border: 'border-[#F59E0B]/40',
+      textDark: 'text-[#B45309] dark:text-[#FCD34D]',
+      badgeBg: 'bg-[#F59E0B]',
       badgeText: 'text-white',
       word: language === 'hi' ? 'ध्यान दें' : 'Watch',
-      icon: <AlertTriangle className="w-9 h-9 text-[#C58500] shrink-0" strokeWidth={2.5} />,
+      icon: <AlertTriangle className="w-8 h-8 text-[#F59E0B] shrink-0" strokeWidth={2.25} />,
     },
     amber: {
-      bg: 'bg-[#FEF8E7]',
-      border: 'border-[#E0A100]',
-      textDark: 'text-[#8A5800]',
-      badgeBg: 'bg-[#C58500]',
+      bg: 'bg-[#FEF3C7]/75 dark:bg-[#F59E0B]/15',
+      border: 'border-[#F59E0B]/40',
+      textDark: 'text-[#B45309] dark:text-[#FCD34D]',
+      badgeBg: 'bg-[#F59E0B]',
       badgeText: 'text-white',
       word: language === 'hi' ? 'ध्यान दें' : 'Watch',
-      icon: <AlertTriangle className="w-9 h-9 text-[#C58500] shrink-0" strokeWidth={2.5} />,
+      icon: <AlertTriangle className="w-8 h-8 text-[#F59E0B] shrink-0" strokeWidth={2.25} />,
     },
     red: {
-      bg: 'bg-[#FEEEEE]',
-      border: 'border-[#D64545]',
-      textDark: 'text-[#962525]',
-      badgeBg: 'bg-[#D64545]',
+      bg: 'bg-[#FEE2E2]/80 dark:bg-[#EF4444]/15',
+      border: 'border-[#EF4444]/40',
+      textDark: 'text-[#B91C1C] dark:text-[#FCA5A5]',
+      badgeBg: 'bg-[#EF4444]',
       badgeText: 'text-white',
       word: language === 'hi' ? 'डॉक्टर से मिलें' : 'See doctor',
-      icon: <AlertOctagon className="w-9 h-9 text-[#D64545] shrink-0" strokeWidth={2.5} />,
+      icon: <AlertOctagon className="w-8 h-8 text-[#EF4444] shrink-0" strokeWidth={2.25} />,
     },
   };
 
@@ -69,68 +69,63 @@ export const StatusCard: React.FC<StatusCardProps> = ({
 
   return (
     <div
-      className={`rounded-[24px] p-6 border-2 ${config.bg} ${config.border} shadow-sm ${className}`}
+      className={`rounded-[20px] p-6 border ${config.bg} ${config.border} shadow-sm ${className}`}
       role="region"
       aria-label={`Status: ${config.word}`}
     >
       {title && (
-        <p className="text-sm font-bold uppercase tracking-wider text-[#1F2933]/70 mb-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2">
           {title}
         </p>
       )}
 
-      {/* Top Status Header: Icon + Word */}
       <div className="flex items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {config.icon}
-          <span className="text-2xl md:text-3xl font-extrabold text-[#1F2933]">
+          <span className="text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
             {config.word}
           </span>
         </div>
         <span
-          className={`px-3.5 py-1 rounded-full text-sm font-bold tracking-wide uppercase ${config.badgeBg} ${config.badgeText}`}
+          className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide uppercase ${config.badgeBg} ${config.badgeText}`}
         >
           {status.toUpperCase()}
         </span>
       </div>
 
-      {/* Large readable value */}
       <div className="my-3">
         <div className="flex items-baseline gap-2">
-          <span className="text-5xl md:text-6xl font-black tracking-tight text-[#1F2933]">
+          <span className="text-5xl font-extrabold tracking-tight text-[#0E1B2C] dark:text-[#F8FAFC] tabular-nums">
             {headlineValue}
           </span>
           {unit && (
-            <span className="text-xl md:text-2xl font-bold text-[#1F2933]/80">
+            <span className="text-lg font-semibold text-[#64748B] dark:text-[#A1A1AA]">
               {unit}
             </span>
           )}
         </div>
         {subValue && (
-          <p className="text-lg font-medium text-[#1F2933]/80 mt-1">
+          <p className="text-base font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1 tabular-nums">
             {subValue}
           </p>
         )}
       </div>
 
-      {/* Clear plain-language explanation */}
-      <div className="pt-3 border-t border-black/10 mt-3">
-        <p className={`text-lg md:text-xl font-bold leading-snug ${config.textDark}`}>
+      <div className="pt-3.5 border-t border-slate-900/[0.08] dark:border-[#2C2C2E] mt-3.5">
+        <p className={`text-base sm:text-lg font-bold leading-snug ${config.textDark}`}>
           {explanation}
         </p>
       </div>
 
-      {/* Subtle safety disclaimer */}
-      <p className="text-xs text-[#1F2933]/60 mt-3 italic">
+      <p className="text-[11px] text-[#64748B] dark:text-[#A1A1AA] mt-3 italic">
         {language === 'hi'
-          ? '* केवल रिकॉर्ड रखने के लिए। यह डॉक्टरी सलाह नहीं है।'
-          : '* For tracking only. Not medical advice. Always confirm with your doctor.'}
+          ? 'केवल रिकॉर्ड रखने के लिए। यह डॉक्टरी सलाह नहीं है।'
+          : 'For tracking only. Not medical advice. Always confirm with your doctor.'}
       </p>
     </div>
   );
 };
 
-// Compact inline status badge component for cards & list items
 export const StatusChip: React.FC<{
   status: HealthStatus;
   label?: string;
@@ -138,36 +133,32 @@ export const StatusChip: React.FC<{
 }> = ({ status, label, showIcon = true }) => {
   const { language } = usePreferences();
 
-  const normalizedStatus = status === 'amber' ? 'yellow' : (status || 'green');
+  const normalizedStatus = status === 'amber' ? 'yellow' : status || 'green';
 
   const configs = {
     green: {
-      bg: 'bg-[#E8F7EE]',
-      text: 'text-[#146636]',
-      border: 'border-[#1E8E4E]',
-      defaultWord: language === 'hi' ? 'अच्छा' : 'Good',
-      icon: <CheckCircle2 className="w-4 h-4 text-[#1E8E4E] shrink-0" strokeWidth={2.5} />,
+      bg: 'bg-[#DCFCE7] dark:bg-[#10B981]/20',
+      text: 'text-[#047857] dark:text-[#6EE7B7]',
+      defaultWord: language === 'hi' ? 'अच्छा' : 'Optimal',
+      icon: <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" strokeWidth={2.5} />,
     },
     yellow: {
-      bg: 'bg-[#FEF8E7]',
-      text: 'text-[#8A5800]',
-      border: 'border-[#E0A100]',
+      bg: 'bg-[#FEF3C7] dark:bg-[#F59E0B]/20',
+      text: 'text-[#B45309] dark:text-[#FCD34D]',
       defaultWord: language === 'hi' ? 'ध्यान दें' : 'Watch',
-      icon: <AlertTriangle className="w-4 h-4 text-[#C58500] shrink-0" strokeWidth={2.5} />,
+      icon: <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" strokeWidth={2.5} />,
     },
     amber: {
-      bg: 'bg-[#FEF8E7]',
-      text: 'text-[#8A5800]',
-      border: 'border-[#E0A100]',
+      bg: 'bg-[#FEF3C7] dark:bg-[#F59E0B]/20',
+      text: 'text-[#B45309] dark:text-[#FCD34D]',
       defaultWord: language === 'hi' ? 'ध्यान दें' : 'Watch',
-      icon: <AlertTriangle className="w-4 h-4 text-[#C58500] shrink-0" strokeWidth={2.5} />,
+      icon: <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" strokeWidth={2.5} />,
     },
     red: {
-      bg: 'bg-[#FEEEEE]',
-      text: 'text-[#962525]',
-      border: 'border-[#D64545]',
+      bg: 'bg-[#FEE2E2] dark:bg-[#EF4444]/20',
+      text: 'text-[#B91C1C] dark:text-[#FCA5A5]',
       defaultWord: language === 'hi' ? 'डॉक्टर से मिलें' : 'See doctor',
-      icon: <AlertOctagon className="w-4 h-4 text-[#D64545] shrink-0" strokeWidth={2.5} />,
+      icon: <AlertOctagon className="w-3.5 h-3.5 text-[#EF4444] shrink-0" strokeWidth={2.5} />,
     },
   };
 
@@ -175,7 +166,7 @@ export const StatusChip: React.FC<{
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold border ${config.bg} ${config.text} ${config.border}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${config.bg} ${config.text}`}
     >
       {showIcon && config.icon}
       <span>{label || config.defaultWord}</span>

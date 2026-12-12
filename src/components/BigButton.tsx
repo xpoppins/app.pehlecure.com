@@ -21,16 +21,16 @@ export const BigButton: React.FC<BigButtonProps> = ({
   const getVariantStyles = () => {
     switch (variant) {
       case 'coral':
-        return 'bg-[#FF7A59] hover:bg-[#F26744] text-white shadow-md shadow-[#FF7A59]/25 border-none';
+        return 'bg-[#FF6B2B] hover:bg-[#EA580C] text-white shadow-sm shadow-[#FF6B2B]/25 border-none';
       case 'secondary':
-        return 'bg-white hover:bg-[#F7FAFA] text-[#0F5C5C] border-2 border-[#0F5C5C] shadow-sm';
+        return 'bg-white dark:bg-[#0D0D0D] hover:bg-[#F8FAFC] dark:hover:bg-[#242426] text-[#0D9488] dark:text-[#2DD4BF] border border-[#0D9488]/35 shadow-xs';
       case 'danger':
-        return 'bg-[#D64545] hover:bg-[#C03939] text-white shadow-md shadow-[#D64545]/25 border-none';
+        return 'bg-[#EF4444] hover:bg-[#DC2626] text-white shadow-sm shadow-[#EF4444]/25 border-none';
       case 'ghost':
-        return 'bg-transparent text-[#0F5C5C] hover:bg-[#E7F3F3] border-none shadow-none';
+        return 'bg-transparent text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#E6F7F5] dark:hover:bg-[#0D9488]/15 border-none shadow-none';
       case 'primary':
       default:
-        return 'bg-[#0F5C5C] hover:bg-[#0C4E4E] text-white shadow-md shadow-[#0F5C5C]/25 border-none';
+        return 'bg-[#0D9488] hover:bg-[#0F766E] text-white shadow-sm shadow-[#0D9488]/25 border-none';
     }
   };
 
@@ -38,13 +38,13 @@ export const BigButton: React.FC<BigButtonProps> = ({
     <button
       {...props}
       disabled={disabled || loading}
-      className={`w-full min-h-[64px] py-3.5 px-6 rounded-[22px] flex items-center justify-center gap-3.5 text-center font-bold text-lg md:text-xl transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer focus-visible:outline-4 focus-visible:outline-[#0F5C5C] ${getVariantStyles()} ${className}`}
+      className={`w-full min-h-[58px] py-3.5 px-6 rounded-[18px] flex items-center justify-center gap-3 text-center font-bold text-base sm:text-lg transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488] ${getVariantStyles()} ${className}`}
     >
       {loading ? (
-        <span className="inline-block w-6 h-6 border-3 border-current border-t-transparent rounded-full animate-spin" />
+        <span className="inline-block w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
       ) : (
         <>
-          {icon && <span className="shrink-0 text-2xl">{icon}</span>}
+          {icon && <span className="shrink-0">{icon}</span>}
           <div className="flex flex-col items-center">
             <span>{children}</span>
             {subtitle && <span className="text-xs font-normal opacity-90 -mt-0.5">{subtitle}</span>}

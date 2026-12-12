@@ -1,13 +1,24 @@
-import { Check, Edit3, Phone, PhoneCall, Plus, Save, ShieldCheck, UserCheck, Users, X } from 'lucide-react';
+import { Check, ChevronRight, Edit3, Phone, PhoneCall, Plus, Save, Users, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
+import { useBackDismiss } from '../utils/backNavigation';
 
-export const EmergencyButton: React.FC = () => {
+interface EmergencyButtonProps {
+  variant?: 'compact' | 'sidebar' | 'card';
+  collapsed?: boolean;
+}
+
+export const EmergencyButton: React.FC<EmergencyButtonProps> = ({
+  variant = 'compact',
+  collapsed = false,
+}) => {
   const { currentMember, members, family, refreshMembers } = useAuth();
   const { language } = usePreferences();
   const [showConfirm, setShowConfirm] = useState(false);
+  useBackDismiss(showConfirm, () => setShowConfirm(false));
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [isEditingPhone, setIsEditingPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -76,7 +87,6 @@ export const EmergencyButton: React.FC = () => {
       }
     } catch {}
 
-    // Default: fetch directly from manager
     if (managerMember) {
       return {
         id: managerMember.id,
@@ -93,42 +103,57 @@ export const EmergencyButton: React.FC = () => {
     };
   });
 
-  // Keep contact in sync with latest manager / member data from backend
+  // Keep contact in sync with latest manager / member data from backend & Settings modal
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('meditree_active_emergency_contact');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.name && !parsed?.phone?.includes('98765 43210')) {
-          // If this contact exists in members, re-fetch their latest phone
-          const matched = members.find((m) => m.id === parsed.id);
-          if (matched) {
-            setContact({
-              id: matched.id,
-              name: matched.id === managerMember?.id ? `${matched.name} (Family Manager)` : matched.name,
-              phone: matched.emergencyContact?.phone?.trim() || '',
-              relation: matched.id === managerMember?.id ? 'Family Manager' : matched.relation || 'Family Member',
-            });
+    const syncFromStorageOrMembers = () => {
+      try {
+        const saved = localStorage.getItem('meditree_active_emergency_contact');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed?.name && !parsed?.phone?.includes('98765 43210')) {
+            const matched = members.find((m) => m.id === parsed.id);
+            if (matched && matched.emergencyContact?.phone) {
+              setContact({
+                id: matched.id,
+                name:
+                  matched.emergencyContact.name ||
+                  (matched.id === managerMember?.id
+                    ? `${matched.name} (Family Manager)`
+                    : matched.name),
+                phone: matched.emergencyContact.phone.trim(),
+                relation:
+                  matched.emergencyContact.relation ||
+                  (matched.id === managerMember?.id
+                    ? 'Family Manager'
+                    : matched.relation || 'Family Member'),
+              });
+              return;
+            }
+            setContact(parsed);
             return;
           }
-          setContact(parsed);
-          return;
         }
-      }
-    } catch {}
+      } catch {}
 
-    // If no custom selection, fetch directly from manager
-    if (managerMember) {
-      setContact({
-        id: managerMember.id,
-        name: `${managerMember.name} (Family Manager)`,
-        phone: managerMember.emergencyContact?.phone?.trim() || '',
-        relation: 'Family Manager',
-      });
-    }
+      if (managerMember) {
+        setContact({
+          id: managerMember.id,
+          name:
+            managerMember.emergencyContact?.name ||
+            `${managerMember.name} (Family Manager)`,
+          phone: managerMember.emergencyContact?.phone?.trim() || '',
+          relation: managerMember.emergencyContact?.relation || 'Family Manager',
+        });
+      }
+    };
+
+    syncFromStorageOrMembers();
+    window.addEventListener('emergency-contact-updated', syncFromStorageOrMembers);
+    return () => {
+      window.removeEventListener('emergency-contact-updated', syncFromStorageOrMembers);
+    };
   }, [managerMember, members]);
 
-  // When contact changes or dialog opens, sync input
   useEffect(() => {
     setPhoneInput(contact.phone || '');
     if (!contact.phone) {
@@ -171,7 +196,6 @@ export const EmergencyButton: React.FC = () => {
     try {
       localStorage.setItem('meditree_active_emergency_contact', JSON.stringify(updated));
 
-      // If this contact corresponds to a member in our family, persist to member profile
       const targetMemberId = contact.id || managerMember?.id || currentMember?.id;
       if (targetMemberId) {
         await api.updateMember(targetMemberId, {
@@ -209,53 +233,145 @@ export const EmergencyButton: React.FC = () => {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setShowConfirm(true)}
-        className="px-2 sm:px-3 py-1.5 rounded-xl bg-[#FEECEE] hover:bg-[#FCD7DA] text-[#E5484D] border border-[#E5484D]/30 flex items-center gap-1 sm:gap-1.5 text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs shrink-0"
-        aria-label="Call emergency contact"
-      >
-        <PhoneCall className="w-3.5 h-3.5 animate-pulse text-[#E5484D]" />
-        <span className="hidden sm:inline">{language === 'hi' ? 'आपातकालीन SOS' : 'Emergency SOS'}</span>
-        <span className="sm:hidden font-bold">SOS</span>
-      </button>
+      {variant === 'sidebar' ? (
+        collapsed ? (
+          <button
+            type="button"
+            onClick={() => setShowConfirm(true)}
+            title={
+              language === 'hi'
+                ? `आपातकालीन SOS • ${contact.name.split(' (')[0]}`
+                : `Emergency SOS • ${contact.name.split(' (')[0]}`
+            }
+            aria-label="Emergency SOS"
+            className="w-11 h-11 mx-auto rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/60 border border-red-200/80 dark:border-red-900/60 text-red-600 dark:text-red-400 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+          >
+            <PhoneCall className="w-[18px] h-[18px]" strokeWidth={2.1} />
+          </button>
+        ) : (
+          <div className="w-full">
+            <button
+              type="button"
+              onClick={() => setShowConfirm(true)}
+              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl bg-[#FEE2E2] hover:bg-[#FECACA] dark:bg-red-500/15 dark:hover:bg-red-500/20 text-[#B91C1C] dark:text-red-300 border border-[#EF4444]/20 dark:border-red-500/30 flex items-center justify-center gap-2 text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer"
+              aria-label="Call emergency contact"
+            >
+              <PhoneCall className="w-4 h-4 text-[#EF4444] shrink-0" strokeWidth={2} />
+              <span className="whitespace-nowrap">
+                {language === 'hi' ? 'आपातकालीन SOS' : 'Emergency SOS'}
+              </span>
+            </button>
+            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA] text-center truncate mt-1.5 px-1">
+              {contact.name.split(' (')[0]}
+            </p>
+          </div>
+        )
+      ) : variant === 'card' ? (
+        <div className="w-full rounded-[20px] bg-red-50/90 dark:bg-red-950/35 border border-red-200/90 dark:border-red-500/30 p-3.5 flex items-center justify-between gap-3 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setShowConfirm(true)}
+            className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer active:scale-[0.99] transition-transform"
+            aria-label="Open Emergency SOS"
+          >
+            <div className="w-11 h-11 rounded-2xl bg-[#EF4444] text-white flex items-center justify-center shadow-sm shadow-red-500/25 shrink-0">
+              <PhoneCall className="w-5 h-5" strokeWidth={2.2} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold text-[#991B1B] dark:text-red-200 font-heading truncate">
+                {language === 'hi'
+                  ? `आपातकालीन SOS • ${contact.name.split(' (')[0]}`
+                  : `Emergency SOS • Call ${contact.name.split(' (')[0]}`}
+              </p>
+              <p className="text-xs font-semibold text-[#B91C1C]/80 dark:text-red-300/80 tabular-nums truncate mt-0.5">
+                {contact.phone
+                  ? contact.phone
+                  : language === 'hi'
+                  ? 'आपातकालीन नंबर जोड़ने के लिए टैप करें'
+                  : 'Tap to add emergency phone number'}
+              </p>
+            </div>
+          </button>
+          {contact.phone ? (
+            <a
+              href={`tel:${contact.phone.replace(/\s+/g, '')}`}
+              className="px-3 py-2 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold shrink-0 active:scale-95 transition-transform"
+              aria-label={`Call ${contact.name}`}
+            >
+              {language === 'hi' ? 'कॉल' : 'Call'}
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowConfirm(true)}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[#B91C1C] dark:text-red-300 shrink-0 cursor-pointer"
+              aria-label="Configure emergency contact"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowConfirm(true)}
+          className="px-2.5 sm:px-3 py-1.5 rounded-full bg-[#EF4444] hover:bg-[#DC2626] text-white flex items-center gap-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer shadow-xs shrink-0"
+          aria-label="Call emergency contact"
+        >
+          <PhoneCall className="w-3.5 h-3.5" strokeWidth={2.2} />
+          <span className="hidden sm:inline">{language === 'hi' ? 'आपातकालीन SOS' : 'SOS'}</span>
+          <span className="sm:hidden">SOS</span>
+        </button>
+      )}
 
-      {/* Emergency Dialing Sheet / Modal */}
-      {showConfirm && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
-          <div className="card-wellness p-5 sm:p-6 bg-white dark:bg-[#0E1B2C] max-w-sm sm:max-w-md w-full text-center border-2 border-[#E5484D] dark:border-[#E5484D]/50 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+      {/* Emergency Dialing Sheet / Modal (Portaled to document.body to escape sticky backdrop-blur headers) */}
+      {showConfirm &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={language === 'hi' ? 'आपातकालीन संपर्क' : 'Emergency Contact'}
+            onClick={() => setShowConfirm(false)}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="card-apple p-5 sm:p-6 bg-white dark:bg-[#0D0D0D] max-w-sm sm:max-w-md w-full text-center border border-[#EF4444]/25 dark:border-red-500/30 shadow-2xl relative max-h-[85dvh] overflow-y-auto overscroll-contain animate-in zoom-in-95 duration-150"
+            >
             <button
               type="button"
               onClick={() => setShowConfirm(false)}
-              className="absolute top-4 right-4 p-2 text-[#7E90A5] dark:text-[#A0B2C6] hover:text-[#0E1B2C] dark:hover:text-white cursor-pointer rounded-lg hover:bg-black/5 dark:hover:bg-white/5"
+              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0E1B2C] dark:hover:text-white flex items-center justify-center cursor-pointer transition-colors"
               aria-label="Close"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4.5 h-4.5" />
             </button>
 
-            {/* div:nth-of-type(1) inside Selector 1: Icon container */}
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FEECEE] dark:bg-[#E5484D]/20 text-[#E5484D] flex items-center justify-center mx-auto mb-2 sm:mb-3 shadow-sm">
-              <PhoneCall className="w-7 h-7 sm:w-8 sm:h-8" />
+            <div className="w-14 h-14 rounded-2xl bg-[#FEE2E2] dark:bg-red-500/15 text-[#EF4444] flex items-center justify-center mx-auto mb-3">
+              <PhoneCall className="w-7 h-7" strokeWidth={2} />
             </div>
 
-            <h3 className="text-xl sm:text-2xl font-black text-[#0E1B2C] dark:text-white font-heading">
+            <h3 className="text-xl font-bold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
               {language === 'hi' ? 'आपातकालीन संपर्क' : 'Emergency Contact'}
             </h3>
 
-            <p className="text-xs sm:text-sm font-semibold text-[#7E90A5] dark:text-[#A0B2C6] mt-1">
+            <p className="text-sm text-[#64748B] dark:text-[#A1A1AA] mt-1">
               {language === 'hi' ? 'सीधे फोन मिलाने के लिए नीचे टैप करें:' : 'Tap below to dial immediate family help:'}
             </p>
 
-            {/* div:nth-of-type(2) inside Selector 1: Active Contact Card */}
-            <div className="my-3 sm:my-4 p-3.5 sm:p-4 rounded-2xl bg-[#F9FBFC] dark:bg-[#17263A] border border-black/10 dark:border-white/10 text-left">
+            {/* Active Contact Card */}
+            <div className="my-4 p-4 rounded-2xl bg-[#F2F2F7] dark:bg-[#141414] border border-slate-900/[0.06] dark:border-[#222224] text-left">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-black uppercase text-[#7E90A5] dark:text-[#A0B2C6]">Primary Contact</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#A1A1AA]">
+                  Primary Contact
+                </p>
                 <button
                   type="button"
                   onClick={() => setIsEditingPhone(!isEditingPhone)}
-                  className="text-[11px] font-black text-[#12B5A6] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#0D9488] dark:text-[#14B8A6] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <Edit3 className="w-3 h-3" />
+                  <Edit3 className="w-3.5 h-3.5" />
                   {isEditingPhone
                     ? language === 'hi' ? 'छुपाएं' : 'Hide'
                     : contact.phone
@@ -264,47 +380,44 @@ export const EmergencyButton: React.FC = () => {
                 </button>
               </div>
 
-              {/* p:nth-of-type(2) is contact.name */}
-              <p className="text-lg sm:text-xl font-black text-[#0E1B2C] dark:text-white mt-0.5">{contact.name}</p>
+              <p className="text-lg font-bold text-[#0E1B2C] dark:text-[#F8FAFC] mt-1">{contact.name}</p>
 
-              {/* p:nth-of-type(3) is contact.phone: Fetched from manager or blank */}
-              <p className="text-base sm:text-lg font-black text-[#E5484D] font-mono mt-0.5">
+              <p className="text-base font-bold text-[#EF4444] tabular-nums mt-0.5">
                 {contact.phone ? (
                   contact.phone
                 ) : (
-                  <span className="text-xs sm:text-sm font-semibold text-[#7E90A5] dark:text-[#A0B2C6] italic">
+                  <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] italic">
                     {language === 'hi' ? '— खाली (SOS नंबर नीचे दर्ज करें) —' : '— Blank (Enter SOS number below) —'}
                   </span>
                 )}
               </p>
 
-              {/* Inline Phone Entry / Edit Input */}
               {isEditingPhone && (
-                <form onSubmit={handleSavePhone} className="mt-2.5 pt-2.5 border-t border-black/10 dark:border-white/10">
-                  <label className="block text-[11px] font-bold text-[#0E1B2C] dark:text-white mb-1">
+                <form onSubmit={handleSavePhone} className="mt-3 pt-3 border-t border-slate-900/[0.07] dark:border-[#222224]">
+                  <label className="block text-xs font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] mb-1.5">
                     {language === 'hi'
                       ? `${contact.name} का SOS फ़ोन नंबर दर्ज करें:`
                       : `Enter SOS phone number for ${contact.name}:`}
                   </label>
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-2">
                     <input
                       type="tel"
                       placeholder={language === 'hi' ? 'उदा. +91 98765 00000' : 'e.g. +91 98765 00000'}
                       value={phoneInput}
                       onChange={(e) => setPhoneInput(e.target.value)}
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#08101A] border border-black/15 dark:border-white/15 text-xs font-mono font-bold text-[#0E1B2C] dark:text-white focus:outline-hidden focus:border-[#E5484D]"
+                      className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#0D0D0D] border border-slate-900/10 dark:border-[#222224] text-xs tabular-nums font-semibold text-[#0E1B2C] dark:text-[#F8FAFC] focus:outline-hidden focus:border-[#0D9488]"
                       autoFocus
                     />
                     <button
                       type="submit"
-                      className="px-3 py-1.5 rounded-lg bg-[#E5484D] hover:bg-[#D4373C] text-white text-xs font-black shadow-xs cursor-pointer active:scale-95 flex items-center gap-1 shrink-0"
+                      className="px-3.5 py-2 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-semibold shadow-xs cursor-pointer active:scale-95 flex items-center gap-1 shrink-0"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{language === 'hi' ? 'सेव' : 'Save'}</span>
                     </button>
                   </div>
                   {saveSuccess && (
-                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1">
+                    <p className="text-xs text-[#047857] dark:text-emerald-400 font-semibold mt-1.5">
                       {language === 'hi' ? '✓ फ़ोन नंबर सफलतापूर्वक सेव हो गया' : '✓ SOS phone saved successfully'}
                     </p>
                   )}
@@ -312,32 +425,31 @@ export const EmergencyButton: React.FC = () => {
               )}
             </div>
 
-            {/* Contact Switcher: Family Manager & Other Members */}
+            {/* Contact Switcher */}
             <div className="mb-4 text-left">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-black uppercase tracking-wider text-[#7E90A5] dark:text-[#A0B2C6] flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-[#12B5A6]" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#A1A1AA] flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#14B8A6]" />
                   {language === 'hi' ? 'सदस्य का SOS चुनें या नंबर दर्ज करें:' : 'Select Member or Enter SOS:'}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowCustomForm(!showCustomForm)}
-                  className="text-xs font-black text-[#12B5A6] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#0D9488] dark:text-[#14B8A6] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3.5 h-3.5" />
                   {showCustomForm
                     ? language === 'hi' ? 'सूची देखें' : 'View List'
                     : language === 'hi' ? '+ अन्य नंबर' : '+ Other Number'}
                 </button>
               </div>
 
-              {/* Custom Number Input Form */}
               {showCustomForm ? (
                 <form
                   onSubmit={handleSaveCustomContact}
-                  className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 space-y-2 mb-3"
+                  className="p-3.5 rounded-2xl bg-[#F2F2F7] dark:bg-[#141414] border border-slate-900/[0.06] dark:border-[#222224] space-y-2.5 mb-3"
                 >
-                  <p className="text-xs font-bold text-[#0E1B2C] dark:text-white">
+                  <p className="text-xs font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]">
                     {language === 'hi' ? 'कस्टम आपातकालीन नंबर जोड़ें:' : 'Enter Custom Emergency Number:'}
                   </p>
                   <input
@@ -346,26 +458,26 @@ export const EmergencyButton: React.FC = () => {
                     placeholder={language === 'hi' ? 'संपर्क का नाम (उदा. डॉ. वर्मा / एम्बुलेंस)' : 'Contact Name (e.g. Dr. Verma / Ambulance)'}
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-[#08101A] border border-black/15 dark:border-white/15 text-xs font-bold text-[#0E1B2C] dark:text-white focus:outline-hidden focus:border-[#E5484D]"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0D0D0D] border border-slate-900/10 dark:border-[#222224] text-xs font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]"
                   />
                   <input
                     type="tel"
                     placeholder={language === 'hi' ? 'फोन नंबर (खाली छोड़ सकते हैं या दर्ज करें)' : 'Phone Number (Optional or enter)'}
                     value={customPhone}
                     onChange={(e) => setCustomPhone(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-[#08101A] border border-black/15 dark:border-white/15 text-xs font-mono font-bold text-[#0E1B2C] dark:text-white focus:outline-hidden focus:border-[#E5484D]"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0D0D0D] border border-slate-900/10 dark:border-[#222224] text-xs tabular-nums font-semibold text-[#0E1B2C] dark:text-[#F8FAFC]"
                   />
                   <div className="flex gap-2 pt-1">
                     <button
                       type="submit"
-                      className="flex-1 py-1.5 rounded-lg bg-[#E5484D] text-white text-xs font-black shadow-xs hover:opacity-90 active:scale-95 cursor-pointer"
+                      className="flex-1 py-2 rounded-xl bg-[#EF4444] text-white text-xs font-semibold hover:bg-[#DC2626] active:scale-98 cursor-pointer"
                     >
                       {language === 'hi' ? 'यह नंबर सेट करें' : 'Set as Active Contact'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowCustomForm(false)}
-                      className="px-3 py-1.5 rounded-lg bg-black/10 dark:bg-white/10 text-xs font-bold text-[#7E90A5] dark:text-[#A0B2C6] cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#1A1A1C] text-xs font-semibold text-[#64748B] dark:text-[#A1A1AA] cursor-pointer"
                     >
                       {language === 'hi' ? 'रद्द करें' : 'Cancel'}
                     </button>
@@ -380,34 +492,34 @@ export const EmergencyButton: React.FC = () => {
                         key={m.id}
                         type="button"
                         onClick={() => handleSelectContact(m)}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 active:scale-98 ${
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 active:scale-[0.98] ${
                           isSelected
-                            ? 'bg-[#FEECEE] dark:bg-[#E5484D]/20 border-[#E5484D] shadow-xs'
-                            : 'bg-white dark:bg-[#17263A] border-black/8 dark:border-white/8 hover:border-black/20 dark:hover:border-white/20'
+                            ? 'bg-[#FEE2E2]/70 dark:bg-red-500/15 border-[#EF4444] dark:border-red-500/60'
+                            : 'bg-white dark:bg-[#141414] border-slate-900/[0.08] dark:border-[#222224] hover:border-slate-900/20 dark:hover:border-slate-600'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-black text-[#0E1B2C] dark:text-white truncate">
+                            <span className="text-xs font-bold text-[#0E1B2C] dark:text-[#F8FAFC] truncate">
                               {m.name}
                             </span>
                             {m.isManager && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#FF6B4A]/15 text-[#FF6B4A] font-black shrink-0">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#E6F7F5] dark:bg-[#14B8A6]/15 text-[#0D9488] dark:text-[#14B8A6] font-semibold shrink-0">
                                 Manager
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] font-mono font-bold text-[#7E90A5] dark:text-[#A0B2C6] mt-0.5 truncate">
+                          <p className="text-[11px] tabular-nums font-medium text-[#64748B] dark:text-[#A1A1AA] mt-0.5 truncate">
                             {m.phone ? m.phone : (
-                              <span className="italic text-amber-600 dark:text-amber-400 font-sans font-semibold">
+                              <span className="italic text-[#B45309] dark:text-amber-400">
                                 {language === 'hi' ? 'खाली (दर्ज करें)' : 'Blank (Enter SOS)'}
                               </span>
                             )}
                           </p>
                         </div>
                         {isSelected && (
-                          <div className="w-5 h-5 rounded-full bg-[#E5484D] text-white flex items-center justify-center shrink-0 shadow-xs">
-                            <Check className="w-3 h-3" strokeWidth={3} />
+                          <div className="w-5 h-5 rounded-full bg-[#EF4444] text-white flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3" strokeWidth={2.5} />
                           </div>
                         )}
                       </button>
@@ -421,39 +533,34 @@ export const EmergencyButton: React.FC = () => {
               {contact.phone ? (
                 <a
                   href={`tel:${contact.phone.replace(/[\s()-]/g, '')}`}
-                  className="w-full min-h-[52px] sm:min-h-[58px] rounded-2xl bg-[#E5484D] hover:bg-[#D4373C] text-white text-base sm:text-lg font-black flex items-center justify-center gap-2 shadow-lg shadow-[#E5484D]/30 active:scale-98 transition-transform"
+                  className="w-full min-h-[52px] rounded-[14px] bg-[#EF4444] hover:bg-[#DC2626] text-white text-base font-bold flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-all"
                 >
-                  <Phone className="w-5 h-5 sm:w-6 sm:h-6" />
-                  <span>
-                    {language === 'hi' ? 'अभी कॉल करें' : 'Call Emergency Now'}
-                  </span>
+                  <Phone className="w-5 h-5" />
+                  <span>{language === 'hi' ? 'अभी कॉल करें' : 'Call Emergency Now'}</span>
                 </a>
               ) : (
                 <button
                   type="button"
                   onClick={() => setIsEditingPhone(true)}
-                  className="w-full min-h-[52px] sm:min-h-[58px] rounded-2xl bg-[#FF6B4A] hover:bg-[#FF5A35] text-white text-base sm:text-lg font-black flex items-center justify-center gap-2 shadow-md active:scale-98 transition-transform cursor-pointer"
+                  className="w-full min-h-[52px] rounded-[14px] bg-[#FF6B2B] hover:bg-[#EA580C] text-white text-base font-bold flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <Edit3 className="w-5 h-5" />
-                  <span>
-                    {language === 'hi' ? 'कॉल के लिए SOS नंबर दर्ज करें' : 'Enter SOS Number to Call'}
-                  </span>
+                  <span>{language === 'hi' ? 'कॉल के लिए SOS नंबर दर्ज करें' : 'Enter SOS Number to Call'}</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => setShowConfirm(false)}
-                className="w-full py-2 text-sm font-bold text-[#7E90A5] dark:text-[#A0B2C6] hover:underline cursor-pointer"
+                className="w-full py-2 text-sm font-semibold text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0E1B2C] dark:hover:text-white cursor-pointer"
               >
                 {language === 'hi' ? 'बंद करें' : 'Dismiss'}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
 };
-
-

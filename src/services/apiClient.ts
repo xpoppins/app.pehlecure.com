@@ -1,3 +1,9 @@
+import type {
+  ConsultDoctorsResponse,
+  EarlyAccessResponse,
+  FamilyTreeOverviewResponse,
+} from '../types';
+
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 async function apiFetch(path: string, options: RequestInit = {}) {
@@ -14,7 +20,9 @@ async function apiFetch(path: string, options: RequestInit = {}) {
       logoutUser();
     }
     const err = await res.json().catch(() => ({ message: 'Request failed' }));
-    throw new Error(err.message || 'Request failed');
+    const error = new Error(err.message || 'Request failed') as Error & { status?: number };
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 }
@@ -27,23 +35,69 @@ export async function registerManager(name: string, email: string, password: str
   return apiFetch('/auth/register-manager', { method: 'POST', body: JSON.stringify({ name, email, password, familyName }) });
 }
 
-export async function joinFamily(name: string, email: string, password: string, inviteCode: string) {
-  return apiFetch('/auth/join', { method: 'POST', body: JSON.stringify({ name, email, password, inviteCode }) });
+export interface JoinFamilyProfileData {
+  gender: 'male' | 'female' | 'other';
+  dob: string;
+  relation: string;
+}
+
+export async function joinFamily(
+  name: string,
+  email: string,
+  password: string,
+  inviteCode: string,
+  profile?: JoinFamilyProfileData
+) {
+  return apiFetch('/auth/join', {
+    method: 'POST',
+    body: JSON.stringify({
+      name,
+      email,
+      password,
+      inviteCode,
+      ...(profile || {}),
+    }),
+  });
 }
 
 export async function googleLogin(email: string, name: string, googleId: string) {
   return apiFetch('/auth/google-login', { method: 'POST', body: JSON.stringify({ email, name, googleId }) });
 }
 
+export async function requestPasswordReset(
+  email: string
+): Promise<{ message: string; demoMode?: boolean; demoOtp?: string }> {
+  return apiFetch('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function verifyResetOtp(
+  email: string,
+  otp: string
+): Promise<{ valid: boolean; message: string }> {
+  return apiFetch('/auth/verify-reset-otp', {
+    method: 'POST',
+    body: JSON.stringify({ email, otp }),
+  });
+}
+
+export async function resetPasswordWithOtp(
+  email: string,
+  otp: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  return apiFetch('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ email, otp, newPassword }),
+  });
+}
+
 export async function getMe() {
   const token = getToken();
   if (!token) return null;
-  try {
-    return await apiFetch('/auth/me');
-  } catch {
-    logoutUser();
-    return null;
-  }
+  return apiFetch('/auth/me');
 }
 
 export async function getFamily() {
@@ -56,6 +110,10 @@ export async function regenerateInviteCode() {
 
 export async function getMembers() {
   return apiFetch('/family/members');
+}
+
+export async function getFamilyTreeOverview(): Promise<FamilyTreeOverviewResponse> {
+  return apiFetch('/family/tree-overview');
 }
 
 export async function addMember(data: any) {
@@ -140,8 +198,78 @@ export async function deleteAppointment(id: string) {
   return apiFetch(`/appointments/${id}`, { method: 'DELETE' });
 }
 
+export async function getConsultDoctors(): Promise<ConsultDoctorsResponse> {
+  return apiFetch('/consult/doctors');
+}
+
+export async function getConsultDoctorById(doctorId: string) {
+  return apiFetch(`/consult/doctors/${encodeURIComponent(doctorId)}`);
+}
+
+export async function joinConsultEarlyAccess(): Promise<EarlyAccessResponse> {
+  return apiFetch('/consult/early-access', { method: 'POST' });
+}
+
+export async function createConsultBooking(data: {
+  memberId: string;
+  doctorId: string;
+  slotId?: string;
+  slotLabel?: string;
+  date?: string;
+  notes?: string;
+  autoShareSummary: boolean;
+  askGenericSwitch: boolean;
+  clinicalSnapshot?: {
+    bpAvg?: string;
+    sugarAvg?: string;
+    bmi?: string;
+    vitalityScore?: number;
+    activeMedications?: string[];
+  };
+}) {
+  return apiFetch('/consult/bookings', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getFoodInsight(payload: {
+  memberId?: string;
+  bpStatus: string;
+  bpAvg?: string;
+  sugarStatus: string;
+  sugarAvg?: string;
+  bmiCategory?: string;
+  trendDirection?: string;
+  language: 'en' | 'hi';
+}): Promise<{ insight: string; source: 'ai' | 'deterministic'; cached?: boolean }> {
+  return apiFetch('/ai/food-insight', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function updateProfile(data: any) {
   return apiFetch('/auth/me', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+export async function updateUserPreferences(preferences: Record<string, unknown>) {
+  return apiFetch('/auth/preferences', {
+    method: 'PUT',
+    body: JSON.stringify(preferences),
+  });
+}
+
+export async function exportMyHealthData(scope: 'family' | 'self' = 'family') {
+  const query = scope === 'self' ? '?scope=self' : '';
+  return apiFetch(`/auth/export-data${query}`);
+}
+
+export async function deleteMyAccount(payload: { password?: string; confirmation: string }) {
+  return apiFetch('/auth/account', {
+    method: 'DELETE',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function switchDemoUser(role: 'manager' | 'member') {

@@ -99,6 +99,28 @@ After frontend is deployed, go back to Render:
 
 ---
 
+## Cloudflare R2 Setup (Encrypted Reports Vault — 10 GB Free Tier)
+
+1. Go to Cloudflare Dashboard → **R2 Object Storage** → **Create bucket**
+   - Bucket Name: `pehlecure-reports` (keep **Public Access OFF** — private bucket only)
+2. Go to **R2** → **Manage R2 API Tokens** → **Create API Token**
+   - Permission: **Object Read & Write**
+   - Specify bucket: `pehlecure-reports`
+   - Copy the **Access Key ID** and **Secret Access Key** (shown once)
+3. Open your Render backend service (`meditree-api`) → **Environment** → add these 5 variables (also listed in `server/.env.example` and `.env.example`):
+
+| Environment Variable | Exact Value to Paste |
+|---|---|
+| `R2_ACCOUNT_ID` | Your **Account ID** from Cloudflare R2 Overview (right sidebar) |
+| `R2_ACCESS_KEY_ID` | **Access Key ID** from your R2 API Token |
+| `R2_SECRET_ACCESS_KEY` | **Secret Access Key** from your R2 API Token |
+| `R2_BUCKET_NAME` | Exact bucket name (e.g. `pehlecure-reports`) |
+| `REPORT_ENCRYPTION_KEY` | Any long random 32+ character secret (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
+
+4. Save changes on Render so the backend redeploys with `@aws-sdk/client-s3` and `multer` installed.
+
+---
+
 ## Step 5: Google Sign-In Setup (Optional)
 
 1. Go to https://console.cloud.google.com/

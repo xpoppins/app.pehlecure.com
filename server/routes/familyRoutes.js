@@ -4,6 +4,7 @@ const c = require('../controllers/familyController');
 
 router.use(protect);
 router.get('/', c.getFamily);
+router.get('/tree-overview', c.getTreeOverview);
 router.post('/regenerate-code', managerOnly, c.regenerateCode);
 router.get('/members', c.getMembers);
 router.post('/members', managerOnly, c.addMember);

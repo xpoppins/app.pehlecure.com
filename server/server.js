@@ -31,7 +31,10 @@ app.use('/api/family', require('./routes/familyRoutes'));
 app.use('/api/readings', require('./routes/readingRoutes'));
 app.use('/api/medicines', require('./routes/medicineRoutes'));
 app.use('/api/appointments', require('./routes/appointmentRoutes'));
+app.use('/api/consult', require('./routes/consultRoutes'));
+app.use('/api/ai', require('./routes/aiRoutes'));
 app.use('/api/payments', require('./routes/paymentRoutes'));
+app.use('/api/reports', require('./routes/reportRoutes'));
 
 // Unknown /api routes return JSON, not the website
 app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found' }));
