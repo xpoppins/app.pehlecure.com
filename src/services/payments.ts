@@ -105,8 +105,8 @@ export async function openRazorpayCheckout(
     amount: chargedAmount,
     currency: order.currency || 'INR',
     order_id: order.orderId,
-    name: 'MediTree',
-    description: '6 months premium for your family (₹111)',
+    name: 'pehleCURE',
+    description: 'pehleCURE PRO — 6-Month Family Plan',
     prefill: { name: user.name, email: user.email },
     theme: { color: '#0F5C5C' },
     config: {

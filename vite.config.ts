@@ -18,6 +18,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         manifest: false, // Using public/manifest.json directly
         workbox: {
+          importScripts: ['/sw-push.js'],
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
@@ -39,9 +40,27 @@ export default defineConfig(() => {
       }),
     ],
     resolve: {
+      dedupe: ['react', 'react-dom', 'react-router-dom'],
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'react-router-dom',
+        'lucide-react',
+        'recharts',
+        'motion',
+        'fuse.js',
+        'jspdf',
+        'html-to-image',
+        'pdf-lib',
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

@@ -20,6 +20,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AddMedicineModal } from '../components/AddMedicineModal';
 import { ExportPrescriptionModal } from '../components/ExportPrescriptionModal';
 import {
+  computeMemberMobileVitalSummary,
   computeOverviewStatusCloud,
   FamilyTreeCanvas,
   STATUS_CLOUD_STYLES,
@@ -42,10 +43,34 @@ import {
   TreeOverviewMember,
 } from '../types';
 
+const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
+const DEMO_MOCK_ID_RE = /^m\d+$/i;
+
+function extractValidLiveMemberId(member: Member | { id?: string; _id?: string } | null | undefined): string | null {
+  if (!member) return null;
+  const raw = (member as { _id?: string; id?: string })._id || member.id;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || DEMO_MOCK_ID_RE.test(trimmed) || !OBJECT_ID_RE.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
 export const ManageFamily: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, family, members, currentMember, isManager, refreshMembers, refreshFamily } = useAuth();
+  const {
+    user,
+    family,
+    members,
+    currentMember,
+    isManager,
+    loading: authLoading,
+    isSyncing,
+    refreshMembers,
+    refreshFamily,
+  } = useAuth();
   const { language } = usePreferences();
 
   const queryParams = new URLSearchParams(location.search);
@@ -88,43 +113,83 @@ export const ManageFamily: React.FC = () => {
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
   const [selectedOverviewMember, setSelectedOverviewMember] = useState<TreeOverviewMember | null>(null);
 
-  const loadFamilyHealthSnapshot = useCallback(async () => {
-    try {
-      if (isManager) {
-        const [allReadings, allMedicines] = await Promise.all([
-          api.getReadings(),
-          api.getMedicines(),
-        ]);
-        setFamilyReadings(allReadings || []);
-        setFamilyMedicines(allMedicines || []);
-      } else {
-        setOverviewLoading(true);
-        const selfId = user?.memberId;
-        const [overview, selfReadings, selfMedicines] = await Promise.all([
-          api.getFamilyTreeOverview(),
-          selfId ? api.getReadings({ memberId: selfId }).catch(() => []) : Promise.resolve([]),
-          selfId ? api.getMedicines(selfId).catch(() => []) : Promise.resolve([]),
-        ]);
-        setOverviewFamilyName(overview?.familyName || family?.name || 'My Family');
-        setOverviewMembers(overview?.members || []);
-        setFamilyReadings(selfReadings || []);
-        setFamilyMedicines(selfMedicines || []);
-        setOverviewLoading(false);
+  const liveMemberIds = useMemo(() => {
+    if (!user?.familyId) return [];
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const m of members) {
+      if (m.familyId && String(m.familyId) !== String(user.familyId)) continue;
+      const validId = extractValidLiveMemberId(m);
+      if (validId && !seen.has(validId)) {
+        seen.add(validId);
+        ids.push(validId);
       }
-    } catch (e) {
-      console.warn('Could not load family health snapshot:', e);
-      setOverviewLoading(false);
     }
-  }, [isManager, user?.memberId, family?.name]);
+    return ids;
+  }, [members, user?.familyId]);
+
+  const loadFamilyHealthSnapshot = useCallback(async () => {
+    if (!user || authLoading || isSyncing) return;
+
+    if (isManager) {
+      const [medsResult, ...readingResults] = await Promise.allSettled([
+        api.getMedicines(),
+        ...liveMemberIds.map((memberId) => api.getReadings({ memberId })),
+      ]);
+
+      const nextMedicines =
+        medsResult.status === 'fulfilled' && Array.isArray(medsResult.value)
+          ? medsResult.value
+          : [];
+      const nextReadings = readingResults.flatMap((res) =>
+        res.status === 'fulfilled' && Array.isArray(res.value) ? res.value : []
+      );
+
+      setFamilyMedicines(nextMedicines);
+      setFamilyReadings(nextReadings);
+      return;
+    }
+
+    setOverviewLoading(true);
+    const validSelfId = extractValidLiveMemberId({ id: user.memberId });
+    const [overviewResult, selfReadingsResult, selfMedicinesResult] =
+      await Promise.allSettled([
+        api.getFamilyTreeOverview(),
+        validSelfId ? api.getReadings({ memberId: validSelfId }) : Promise.resolve([]),
+        validSelfId ? api.getMedicines(validSelfId) : Promise.resolve([]),
+      ]);
+
+    if (overviewResult.status === 'fulfilled' && overviewResult.value) {
+      setOverviewFamilyName(
+        overviewResult.value.familyName || family?.name || 'My Family'
+      );
+      setOverviewMembers(
+        Array.isArray(overviewResult.value.members) ? overviewResult.value.members : []
+      );
+    }
+    setFamilyReadings(
+      selfReadingsResult.status === 'fulfilled' && Array.isArray(selfReadingsResult.value)
+        ? selfReadingsResult.value
+        : []
+    );
+    setFamilyMedicines(
+      selfMedicinesResult.status === 'fulfilled' &&
+        Array.isArray(selfMedicinesResult.value)
+        ? selfMedicinesResult.value
+        : []
+    );
+    setOverviewLoading(false);
+  }, [user, authLoading, isSyncing, isManager, liveMemberIds, family?.name]);
 
   useEffect(() => {
+    if (!user || authLoading || isSyncing) return;
     if (isManager) {
       api.getAlerts().then(setAlerts).catch(() => {});
     } else {
       setAlerts([]);
     }
-    loadFamilyHealthSnapshot();
-  }, [isManager, loadFamilyHealthSnapshot]);
+    void loadFamilyHealthSnapshot();
+  }, [user, authLoading, isSyncing, isManager, loadFamilyHealthSnapshot]);
 
   const selectedMember = useMemo(() => {
     if (!selectedMemberId) return null;
@@ -223,8 +288,9 @@ export const ManageFamily: React.FC = () => {
     const deletedId = memberToDelete.id;
     try {
       await api.deleteMember(deletedId);
+      setFamilyReadings((prev) => prev.filter((r) => r.memberId !== deletedId));
+      setFamilyMedicines((prev) => prev.filter((m) => m.memberId !== deletedId));
       await refreshMembers();
-      await loadFamilyHealthSnapshot();
       if (selectedMemberId === deletedId) {
         setSelectedMemberId(null);
       }
@@ -263,8 +329,9 @@ export const ManageFamily: React.FC = () => {
     <div className="min-h-screen bg-[#F2F2F7] dark:bg-black pb-28 lg:pb-12 transition-colors">
       <TopHeader />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 text-left">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <main className="max-w-5xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 lg:py-6 space-y-3.5 lg:space-y-6 text-left">
+        {/* DESKTOP PAGE HEADER (>= 1024px) — 100% Untouched */}
+        <div className="hidden lg:flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
               {isManager
@@ -309,16 +376,16 @@ export const ManageFamily: React.FC = () => {
 
         {/* ALERTS FEED (Manager only) */}
         {isManager && alerts.length > 0 && (
-          <div className="card-apple p-5 bg-[#FEF2F2] dark:bg-[#1F1215] border-[#EF4444]/25 space-y-3">
+          <div className="card-apple p-4 lg:p-5 bg-[#FEF2F2] dark:bg-[#1F1215] border-[#EF4444]/25 space-y-2.5 lg:space-y-3">
             <div className="flex items-center gap-2 text-[#B91C1C] dark:text-[#FCA5A5]">
-              <AlertTriangle className="w-5 h-5" />
-              <h3 className="text-base font-bold font-heading">Family Health Alerts Feed</h3>
+              <AlertTriangle className="w-4.5 h-4.5 lg:w-5 lg:h-5" />
+              <h3 className="text-sm lg:text-base font-bold font-heading">Family Health Alerts Feed</h3>
             </div>
             <div className="space-y-2">
               {alerts.map((al) => (
                 <div
                   key={al.id}
-                  className="p-3.5 rounded-2xl bg-white dark:bg-[#0D0D0D] border border-[#EF4444]/15 dark:border-[#222224] text-xs flex items-start justify-between gap-3"
+                  className="p-3 lg:p-3.5 rounded-2xl bg-white dark:bg-[#0D0D0D] border border-[#EF4444]/15 dark:border-[#222224] text-xs flex items-start justify-between gap-3"
                 >
                   <div>
                     <span className="font-bold text-[#B91C1C] dark:text-[#FCA5A5]">{al.memberName}:</span>{' '}
@@ -344,9 +411,59 @@ export const ManageFamily: React.FC = () => {
           </div>
         )}
 
-        {/* FAMILY INVITE CODE CARD (Manager only) */}
+        {/* COMPACT MOBILE INVITE CODE BAR (< 1024px, Manager only) */}
         {isManager && (
-          <div className="card-apple p-6 text-center relative overflow-hidden">
+          <div className="lg:hidden bg-white dark:bg-[#0A0A0A] border border-slate-200/80 dark:border-[#1F1F1F] rounded-2xl px-3 sm:px-3.5 py-3 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500 leading-none truncate">
+                  FAMILY INVITE CODE
+                </p>
+                <p className="text-[15px] sm:text-base font-extrabold tracking-[0.12em] sm:tracking-[0.14em] text-[#0E1B2C] dark:text-white font-mono tabular-nums mt-1 leading-none truncate">
+                  {family?.inviteCode || 'K7P3QX'}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+                >
+                  {copied ? (
+                    <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>{copied ? 'Copied ✓' : 'Copy'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShareWhatsApp}
+                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRegenerateCode}
+                  aria-label="Regenerate invite code"
+                  title="Regenerate invite code"
+                  className="w-9 h-9 rounded-xl border border-slate-200 dark:border-[#262626] text-slate-500 dark:text-neutral-400 hover:text-[#0D9488] dark:hover:text-[#14B8A6] flex items-center justify-center cursor-pointer active:scale-95 transition-all shrink-0"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* DESKTOP FAMILY INVITE CODE CARD (>= 1024px, Manager only) — 100% Untouched */}
+        {isManager && (
+          <div className="hidden lg:block card-apple p-6 text-center relative overflow-hidden">
             <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.06em] bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF]">
               Family Invite Code
             </span>
@@ -393,9 +510,77 @@ export const ManageFamily: React.FC = () => {
         )}
 
         {/* MEMBERS & DEPENDENTS — LIVING FAMILY TREE & LIST */}
-        <div className="card-apple p-5 sm:p-6 space-y-5">
-          {/* Section Header: Title left, Segmented Toggle + Optional Manager Add Relative right */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 pb-4 border-b border-slate-900/[0.07] dark:border-[#1F1F1F]">
+        <div className="card-apple p-4 sm:p-5 lg:p-6 space-y-4 lg:space-y-5">
+          {/* MOBILE SECTION HEADER & iOS-STYLE SEGMENTED TOGGLE (< 1024px) */}
+          <div className="lg:hidden">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <h3 className="text-lg font-extrabold tracking-tight text-[#0E1B2C] dark:text-white font-heading truncate">
+                  {language === 'hi' ? 'फैमिली ट्री' : 'Family Tree'}
+                </h3>
+                <span className="text-xs font-medium text-slate-500 dark:text-neutral-400 whitespace-nowrap tabular-nums">
+                  {isManager ? members.length : overviewMembers.length}{' '}
+                  {(isManager ? members.length : overviewMembers.length) === 1
+                    ? 'member'
+                    : 'members'}
+                </span>
+              </div>
+
+              {isManager ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  className="h-9 px-3.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold inline-flex items-center gap-1 shadow-xs cursor-pointer active:scale-95 transition-transform whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                  <span>Add</span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-slate-100 dark:bg-[#141414] border border-slate-200/70 dark:border-[#242424] text-[11px] font-semibold text-slate-600 dark:text-neutral-300 shrink-0">
+                  <Lock className="w-3 h-3 text-[#0D9488] dark:text-[#14B8A6]" aria-hidden="true" />
+                  <span>{language === 'hi' ? 'अवलोकन' : 'Overview'}</span>
+                </div>
+              )}
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Members display mode"
+              className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-[#141414] border border-slate-200/70 dark:border-[#222] mb-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'tree'}
+                onClick={() => setViewMode('tree')}
+                className={`inline-flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                  viewMode === 'tree'
+                    ? 'bg-white dark:bg-[#222] text-[#0E1B2C] dark:text-white shadow-xs font-semibold'
+                    : 'text-slate-500 dark:text-neutral-400 font-medium'
+                }`}
+              >
+                <GitFork className="w-3.5 h-3.5" />
+                <span>Tree View</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                  viewMode === 'list'
+                    ? 'bg-white dark:bg-[#222] text-[#0E1B2C] dark:text-white shadow-xs font-semibold'
+                    : 'text-slate-500 dark:text-neutral-400 font-medium'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>List View</span>
+              </button>
+            </div>
+          </div>
+
+          {/* DESKTOP SECTION HEADER (>= 1024px) — 100% Untouched */}
+          <div className="hidden lg:flex flex-col md:flex-row md:items-center justify-between gap-3.5 pb-4 border-b border-slate-900/[0.07] dark:border-[#1F1F1F]">
             <div className="min-w-0">
               <h3 className="text-lg sm:text-xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tracking-tight">
                 {isManager
@@ -490,63 +675,141 @@ export const ManageFamily: React.FC = () => {
                 privacyMode={true}
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {overviewMembers.map((m) => {
-                  const isSelected =
-                    selectedOverviewMember?.id === m.id || selectedMemberId === m.id;
-                  const cloud = computeOverviewStatusCloud(m.overviewStatus);
+              <>
+                {/* MOBILE NON-MANAGER LIST VIEW (< 1024px) */}
+                <div className="lg:hidden space-y-2.5">
+                  {overviewMembers.map((m) => {
+                    const isSelected =
+                      selectedOverviewMember?.id === m.id || selectedMemberId === m.id;
+                    const summary = computeMemberMobileVitalSummary(
+                      m,
+                      familyReadings,
+                      familyMedicines,
+                      true
+                    );
 
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => handleSelectOverviewNode(m)}
-                      className={`group w-full p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F0F0F] border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
-                        isSelected
-                          ? 'border-[#14B8A6] ring-2 ring-[#14B8A6]/20'
-                          : 'border-slate-900/[0.08] dark:border-[#1F1F1F] hover:border-[#14B8A6]/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <MemberAvatar member={m} size="md" isSelected={isSelected} animated />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <h4 className="text-sm font-bold text-[#0E1B2C] dark:text-[#F8FAFC] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] transition-colors truncate">
-                              {m.name}
-                            </h4>
-                            {m.isSelf && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#0D9488] text-white text-[10px] font-bold">
-                                You
-                              </span>
-                            )}
-                            {m.isManager && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#FF6B2B] text-white text-[10px] font-bold">
-                                Manager
-                              </span>
-                            )}
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleSelectOverviewNode(m)}
+                        className={`w-full bg-white dark:bg-[#0A0A0A] border rounded-2xl p-3.5 text-left flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.99] transition-all ${
+                          isSelected
+                            ? 'border-[#14B8A6] ring-1 ring-teal-500/25'
+                            : 'border-slate-200/80 dark:border-[#1F1F1F]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            <MemberAvatar
+                              member={m}
+                              size="md"
+                              isSelected={isSelected}
+                              animated
+                              className="!w-11 !h-11"
+                            />
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-[#0A0A0A] ${summary.dotClass}`}
+                              aria-hidden="true"
+                            />
                           </div>
-                          <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] truncate mt-0.5">
-                            {m.relation} ·{' '}
-                            <span className="tabular-nums">
-                              {formatRelativeCheckIn(m.lastActiveAt, language)}
-                            </span>
-                          </p>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="text-sm font-bold text-[#0E1B2C] dark:text-white truncate">
+                                {m.name}
+                              </h4>
+                              {m.isSelf && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-[#0D9488] text-white text-[9px] font-bold leading-none">
+                                  You
+                                </span>
+                              )}
+                              {m.isManager && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-[#FF6B2B] text-white text-[9px] font-bold leading-none">
+                                  Manager
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 truncate mt-0.5">
+                              {m.relation} ·{' '}
+                              <span className="tabular-nums">
+                                {formatRelativeCheckIn(m.lastActiveAt, language)}
+                              </span>
+                            </p>
+                          </div>
                         </div>
-                      </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap flex items-center gap-1 ${STATUS_CLOUD_STYLES[cloud.tone]}`}
-                        >
-                          <span aria-hidden="true">{cloud.emoji}</span>
-                          <span>{cloud.label}</span>
-                        </span>
-                        <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] group-hover:translate-x-0.5 transition-all" />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap tabular-nums ${summary.pillClass}`}
+                          >
+                            {summary.pillText}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-slate-400 dark:text-neutral-500 shrink-0" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* DESKTOP NON-MANAGER LIST VIEW (>= 1024px) — 100% Untouched */}
+                <div className="hidden lg:grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {overviewMembers.map((m) => {
+                    const isSelected =
+                      selectedOverviewMember?.id === m.id || selectedMemberId === m.id;
+                    const cloud = computeOverviewStatusCloud(m.overviewStatus);
+
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleSelectOverviewNode(m)}
+                        className={`group w-full p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F0F0F] border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                          isSelected
+                            ? 'border-[#14B8A6] ring-2 ring-[#14B8A6]/20'
+                            : 'border-slate-900/[0.08] dark:border-[#1F1F1F] hover:border-[#14B8A6]/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MemberAvatar member={m} size="md" isSelected={isSelected} animated />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="text-sm font-bold text-[#0E1B2C] dark:text-[#F8FAFC] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] transition-colors truncate">
+                                {m.name}
+                              </h4>
+                              {m.isSelf && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#0D9488] text-white text-[10px] font-bold">
+                                  You
+                                </span>
+                              )}
+                              {m.isManager && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FF6B2B] text-white text-[10px] font-bold">
+                                  Manager
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] truncate mt-0.5">
+                              {m.relation} ·{' '}
+                              <span className="tabular-nums">
+                                {formatRelativeCheckIn(m.lastActiveAt, language)}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap flex items-center gap-1 ${STATUS_CLOUD_STYLES[cloud.tone]}`}
+                          >
+                            <span aria-hidden="true">{cloud.emoji}</span>
+                            <span>{cloud.label}</span>
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] group-hover:translate-x-0.5 transition-all" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             )
           ) : viewMode === 'tree' ? (
             <FamilyTreeCanvas
@@ -558,112 +821,233 @@ export const ManageFamily: React.FC = () => {
               onSelectMember={(member) => setSelectedMemberId(member.id)}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {members.map((m) => {
-                const isSelected = selectedMemberId === m.id;
-                return (
-                  <div
-                    key={m.id}
-                    className={`p-5 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F0F0F] border transition-all flex flex-col gap-3.5 ${
-                      isSelected
-                        ? 'border-[#14B8A6] ring-2 ring-[#14B8A6]/20'
-                        : 'border-slate-900/[0.08] dark:border-[#1F1F1F]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMemberId(m.id)}
-                      className="group w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+            <>
+              {/* MOBILE MANAGER LIST VIEW (< 1024px) — Clean & Thumb-Friendly */}
+              <div className="lg:hidden space-y-2.5">
+                {members.map((m) => {
+                  const isSelected = selectedMemberId === m.id;
+                  const isManagerMember = Boolean(user?.memberId && m.id === user.memberId);
+                  const summary = computeMemberMobileVitalSummary(
+                    m,
+                    familyReadings,
+                    familyMedicines,
+                    false
+                  );
+
+                  return (
+                    <div
+                      key={m.id}
+                      className={`bg-white dark:bg-[#0A0A0A] border rounded-2xl p-3.5 transition-all ${
+                        isSelected
+                          ? 'border-[#14B8A6] ring-1 ring-teal-500/25'
+                          : isManagerMember
+                            ? 'border-[#14B8A6]/60 dark:border-[#14B8A6]/50'
+                            : 'border-slate-200/80 dark:border-[#1F1F1F]'
+                      }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <MemberAvatar member={m} size="md" isSelected={isSelected} animated />
-                        <div className="min-w-0">
-                          <h4 className="text-base font-bold text-[#0E1B2C] dark:text-[#F8FAFC] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] transition-colors truncate">
-                            {m.name}
-                          </h4>
-                          <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] truncate">
-                            {m.relation} · {m.hasLogin ? 'Has Login' : 'No Phone'}
-                          </p>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMemberId(m.id)}
+                        className="w-full flex items-center justify-between gap-2.5 text-left cursor-pointer active:opacity-80 transition-opacity"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            <MemberAvatar
+                              member={m}
+                              size="md"
+                              isSelected={isSelected}
+                              animated
+                              className="!w-11 !h-11"
+                            />
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-[#0A0A0A] ${summary.dotClass}`}
+                              aria-hidden="true"
+                            />
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="text-sm font-bold text-[#0E1B2C] dark:text-white truncate max-w-[160px]">
+                                {m.name}
+                              </h4>
+                              {isManagerMember && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-[#FF6B2B] text-white text-[9px] font-bold leading-none shrink-0">
+                                  Manager
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 truncate">
+                                {m.relation || 'Family Member'}
+                              </span>
+                              {m.hasLogin && (
+                                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/60 leading-none">
+                                  HAS LOGIN
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap tabular-nums ${summary.pillClass}`}
+                          >
+                            {summary.pillText}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-slate-400 dark:text-neutral-500 shrink-0" />
+                        </div>
+                      </button>
+
+                      {/* Compact Wrapped Manager Actions (Zero Horizontal Overflow at 360px) */}
+                      <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-2.5 border-t border-slate-100 dark:border-[#1B1B1B]">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/add-reading?memberId=${m.id}`)}
+                          className="h-8 px-2.5 rounded-lg bg-[#FFF3ED] dark:bg-[#FF6B2B]/15 text-[#EA580C] dark:text-[#FB923C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+                        >
+                          <span>+ Reading</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setMedModalMemberId(m.id)}
+                          className="h-8 px-2.5 rounded-lg bg-[#E6F7F5] dark:bg-[#0D9488]/20 text-[#0D9488] dark:text-[#2DD4BF] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+                        >
+                          <Pill className="w-3 h-3" />
+                          <span>+ Med</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/track?memberId=${m.id}`)}
+                          className="h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-[#171719] text-[#0E1B2C] dark:text-neutral-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+                        >
+                          <span>History</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMemberId(m.id)}
+                          className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[#262626] bg-white dark:bg-[#111] text-slate-600 dark:text-neutral-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+                        >
+                          <span>Manage</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* DESKTOP MANAGER LIST VIEW (>= 1024px) — 100% Untouched */}
+              <div className="hidden lg:grid grid-cols-1 md:grid-cols-2 gap-4">
+                {members.map((m) => {
+                  const isSelected = selectedMemberId === m.id;
+                  return (
+                    <div
+                      key={m.id}
+                      className={`p-5 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F0F0F] border transition-all flex flex-col gap-3.5 ${
+                        isSelected
+                          ? 'border-[#14B8A6] ring-2 ring-[#14B8A6]/20'
+                          : 'border-slate-900/[0.08] dark:border-[#1F1F1F]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMemberId(m.id)}
+                        className="group w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MemberAvatar member={m} size="md" isSelected={isSelected} animated />
+                          <div className="min-w-0">
+                            <h4 className="text-base font-bold text-[#0E1B2C] dark:text-[#F8FAFC] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] transition-colors truncate">
+                              {m.name}
+                            </h4>
+                            <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] truncate">
+                              {m.relation} · {m.hasLogin ? 'Has Login' : 'No Phone'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] group-hover:translate-x-0.5 transition-all shrink-0" />
+                      </button>
+
+                      {/* Medicine & Prescription Actions */}
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-900/[0.07] dark:border-[#1F1F1F]">
+                        <button
+                          type="button"
+                          onClick={() => setMedModalMemberId(m.id)}
+                          className="py-2 px-3 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
+                          title={`Add medicine prescription for ${m.name}`}
+                        >
+                          <Pill className="w-3.5 h-3.5" />
+                          <span>+ Add Medicine</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setRxModalMemberId(m.id)}
+                          className="py-2 px-3 rounded-xl bg-[#E6F7F5] hover:bg-[#D1F2EE] dark:bg-[#0D9488]/15 dark:hover:bg-[#0D9488]/25 text-[#0D9488] dark:text-[#2DD4BF] font-semibold text-xs flex items-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
+                          title={`Export prescription for ${m.name}`}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Export Rx</span>
+                        </button>
                       </div>
 
-                      <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] group-hover:translate-x-0.5 transition-all shrink-0" />
-                    </button>
-
-                    {/* Medicine & Prescription Actions */}
-                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-900/[0.07] dark:border-[#1F1F1F]">
-                      <button
-                        type="button"
-                        onClick={() => setMedModalMemberId(m.id)}
-                        className="py-2 px-3 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
-                        title={`Add medicine prescription for ${m.name}`}
-                      >
-                        <Pill className="w-3.5 h-3.5" />
-                        <span>+ Add Medicine</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setRxModalMemberId(m.id)}
-                        className="py-2 px-3 rounded-xl bg-[#E6F7F5] hover:bg-[#D1F2EE] dark:bg-[#0D9488]/15 dark:hover:bg-[#0D9488]/25 text-[#0D9488] dark:text-[#2DD4BF] font-semibold text-xs flex items-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
-                        title={`Export prescription for ${m.name}`}
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Export Rx</span>
-                      </button>
-                    </div>
-
-                    {/* Per-member secondary actions */}
-                    <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/add-reading?memberId=${m.id}`)}
-                        className="py-2.5 px-2.5 rounded-xl bg-[#FFF3ED] dark:bg-[#FF6B2B]/15 text-[#EA580C] dark:text-[#FB923C] hover:bg-[#FFE6D8] dark:hover:bg-[#FF6B2B]/25 text-center cursor-pointer transition-colors"
-                      >
-                        + Add Reading
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/track?memberId=${m.id}`)}
-                        className="py-2.5 px-2.5 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] hover:bg-slate-200/80 dark:hover:bg-[#262629] text-center cursor-pointer transition-colors"
-                      >
-                        View History
-                      </button>
-
-                      {!m.hasLogin ? (
+                      {/* Per-member secondary actions */}
+                      <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
                         <button
                           type="button"
-                          onClick={() => {
-                            setMemberToCreateLogin(m);
-                            setLoginEmail(`${m.name.toLowerCase().replace(/\s+/g, '')}@family.com`);
-                          }}
-                          className="py-2.5 px-2.5 rounded-xl bg-[#E6F7F5] dark:bg-[#0D9488]/15 text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#D1F2EE] text-center cursor-pointer transition-colors"
+                          onClick={() => navigate(`/add-reading?memberId=${m.id}`)}
+                          className="py-2.5 px-2.5 rounded-xl bg-[#FFF3ED] dark:bg-[#FF6B2B]/15 text-[#EA580C] dark:text-[#FB923C] hover:bg-[#FFE6D8] dark:hover:bg-[#FF6B2B]/25 text-center cursor-pointer transition-colors"
                         >
-                          Create Login
+                          + Add Reading
                         </button>
-                      ) : (
+
                         <button
                           type="button"
-                          onClick={() => setMemberToResetPass(m)}
+                          onClick={() => navigate(`/track?memberId=${m.id}`)}
                           className="py-2.5 px-2.5 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] hover:bg-slate-200/80 dark:hover:bg-[#262629] text-center cursor-pointer transition-colors"
                         >
-                          Reset Password
+                          View History
                         </button>
-                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => setMemberToDelete(m)}
-                        className="py-2.5 px-2.5 rounded-xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 text-[#B91C1C] dark:text-[#FCA5A5] hover:bg-[#FECACA] dark:hover:bg-[#EF4444]/25 text-center cursor-pointer transition-colors"
-                      >
-                        Remove
-                      </button>
+                        {!m.hasLogin ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMemberToCreateLogin(m);
+                              setLoginEmail(`${m.name.toLowerCase().replace(/\s+/g, '')}@family.com`);
+                            }}
+                            className="py-2.5 px-2.5 rounded-xl bg-[#E6F7F5] dark:bg-[#0D9488]/15 text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#D1F2EE] text-center cursor-pointer transition-colors"
+                          >
+                            Create Login
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setMemberToResetPass(m)}
+                            className="py-2.5 px-2.5 rounded-xl bg-[#F2F2F7] dark:bg-[#1A1A1C] text-[#0E1B2C] dark:text-[#F8FAFC] hover:bg-slate-200/80 dark:hover:bg-[#262629] text-center cursor-pointer transition-colors"
+                          >
+                            Reset Password
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setMemberToDelete(m)}
+                          className="py-2.5 px-2.5 rounded-xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 text-[#B91C1C] dark:text-[#FCA5A5] hover:bg-[#FECACA] dark:hover:bg-[#EF4444]/25 text-center cursor-pointer transition-colors"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            </>
           )}
         </div>
 

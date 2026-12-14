@@ -4,6 +4,7 @@ import {
   Bell,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   Copy,
@@ -34,6 +35,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../api/client';
 import { MemberAvatar } from '../components/MemberAvatar';
+import { NotificationSettingsCard } from '../components/NotificationSettingsCard';
 import {
   BillingHistoryModal,
   DeleteAccountModal,
@@ -135,6 +137,8 @@ export const Settings: React.FC = () => {
 
   // Filter pill state
   const [activeFilter, setActiveFilter] = useState<SettingsFilter>('all');
+  // Collapsible More Options disclosure (collapsed by default on mobile to keep Settings short)
+  const [showMoreOptions, setShowMoreOptions] = useState<boolean>(false);
 
   // Toast feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1108,6 +1112,41 @@ export const Settings: React.FC = () => {
                       />
                     </div>
                   </div>
+                </section>
+              )}
+
+              {/* MORE OPTIONS: COLLAPSIBLE PUSH NOTIFICATIONS & MEMBER ALERTS */}
+              {(activeFilter === 'all' || activeFilter === 'alerts') && (
+                <section className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowMoreOptions((prev) => !prev)}
+                    aria-expanded={showMoreOptions || activeFilter === 'alerts'}
+                    className="w-full min-h-[56px] px-5 py-3.5 rounded-[20px] bg-white dark:bg-[#0A0A0A] border border-slate-900/[0.07] dark:border-[#1F1F1F] hover:border-[#0D9488]/60 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-[#E6F7F5] dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-400 flex items-center justify-center shrink-0">
+                        <Bell className="w-4.5 h-4.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm sm:text-base font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading">
+                          {language === 'hi' ? 'अतिरिक्त विकल्प' : 'More Options'}
+                        </p>
+                        <p className="text-xs text-[#64748B] dark:text-[#A1A1AA] truncate">
+                          Push notifications, daily reminders &amp; per-member alert controls
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronDown
+                      className={`w-5 h-5 text-[#64748B] dark:text-[#A1A1AA] shrink-0 transition-transform ${
+                        showMoreOptions || activeFilter === 'alerts' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {(showMoreOptions || activeFilter === 'alerts') && (
+                    <NotificationSettingsCard onToast={showToast} />
+                  )}
                 </section>
               )}
             </div>

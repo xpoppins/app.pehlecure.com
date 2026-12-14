@@ -342,6 +342,103 @@ export function toggleChecklistItem(id: string): ChecklistItem[] {
   return updated;
 }
 
+export interface NotificationMemberRule {
+  memberId: string;
+  bpAlert: boolean;
+  sugarAlert: boolean;
+}
+
+export interface NotificationThresholds {
+  bpLowSystolic: number;
+  bpLowDiastolic: number;
+  bpHighSystolic: number;
+  bpHighDiastolic: number;
+  sugarLow: number;
+  sugarHigh: number;
+}
+
+export interface NotificationPreferencesData {
+  enabled: boolean;
+  breakfastEnabled: boolean;
+  breakfastHourIST: number;
+  routineEnabled: boolean;
+  routineHourIST: number;
+  appointmentEnabled: boolean;
+  planExpiryEnabled: boolean;
+  memberRules: NotificationMemberRule[];
+  thresholds: NotificationThresholds;
+}
+
+export interface NotificationMemberSummary {
+  id: string;
+  name: string;
+  relation: string;
+  gender?: 'male' | 'female' | 'other';
+  dob?: string;
+  avatarUrl?: string;
+  hasLogin?: boolean;
+}
+
+export interface NotificationPreferencesResponse {
+  ok?: boolean;
+  configured: boolean;
+  role: 'manager' | 'member';
+  activeDeviceCount: number;
+  preferences: NotificationPreferencesData;
+  members?: NotificationMemberSummary[];
+}
+
+export async function getVapidPublicKey(): Promise<{ configured: boolean; publicKey: string | null }> {
+  return apiFetch('/notifications/vapid-public-key');
+}
+
+export async function subscribePushDevice(payload: {
+  subscription: PushSubscriptionJSON;
+  deviceLabel: string;
+}): Promise<{ ok: boolean; activeDeviceCount: number }> {
+  return apiFetch('/notifications/subscribe', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function unsubscribePushDevice(
+  endpoint: string,
+  authTokenOverride?: string | null
+): Promise<{ ok: boolean; activeDeviceCount?: number }> {
+  const token = authTokenOverride ?? localStorage.getItem('hn_jwt_token_v5');
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_URL}/notifications/unsubscribe`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ endpoint }),
+    keepalive: true,
+  });
+  if (!res.ok) {
+    return { ok: false };
+  }
+  return res.json().catch(() => ({ ok: true }));
+}
+
+export async function getNotificationPreferences(): Promise<NotificationPreferencesResponse> {
+  return apiFetch('/notifications/preferences');
+}
+
+export async function updateNotificationPreferences(
+  patch: Partial<NotificationPreferencesData>
+): Promise<NotificationPreferencesResponse> {
+  return apiFetch('/notifications/preferences', {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function sendTestNotification(): Promise<{ ok: boolean; sent: number }> {
+  return apiFetch('/notifications/test', { method: 'POST' });
+}
+
 export function logoutUser() {
   localStorage.removeItem('hn_jwt_token_v5');
 }

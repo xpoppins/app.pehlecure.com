@@ -122,10 +122,148 @@ export const STATUS_CLOUD_STYLES: Record<MemberStatusCloud['tone'], string> = {
     'bg-[#F8FAFC] dark:bg-[#171719] text-[#475569] dark:text-[#A1A1AA] border-slate-900/[0.1] dark:border-[#2C2C2E]',
 };
 
+export interface MobileMemberVitalSummary {
+  dotClass: string;
+  subtitle: string;
+  subtitleClass: string;
+  pillText: string;
+  pillClass: string;
+}
+
+export function computeMemberMobileVitalSummary(
+  member: TreeCanvasMember,
+  readings: Reading[],
+  medicines: Medicine[],
+  privacyMode = false
+): MobileMemberVitalSummary {
+  const isOverview = isOverviewMember(member);
+  const memberReadings = readings
+    .filter((r) => r.memberId === member.id)
+    .sort((a, b) => new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime());
+  const memberMeds = medicines.filter((m) => m.memberId === member.id);
+
+  if (privacyMode && isOverview && !(member.isSelf && memberReadings.length > 0)) {
+    switch (member.overviewStatus) {
+      case 'optimal':
+        return {
+          dotClass: 'bg-emerald-500',
+          subtitle: 'Optimal',
+          subtitleClass: 'text-emerald-600 dark:text-emerald-400',
+          pillText: 'Optimal',
+          pillClass:
+            'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/60',
+        };
+      case 'watch':
+        return {
+          dotClass: 'bg-amber-500',
+          subtitle: 'Watch',
+          subtitleClass: 'text-amber-600 dark:text-amber-400',
+          pillText: 'Watch',
+          pillClass:
+            'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60',
+        };
+      case 'critical':
+        return {
+          dotClass: 'bg-red-500',
+          subtitle: 'Alert',
+          subtitleClass: 'text-red-600 dark:text-red-400',
+          pillText: 'Alert',
+          pillClass:
+            'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200/70 dark:border-red-800/60',
+        };
+      case 'awaiting':
+      default:
+        return {
+          dotClass: 'bg-slate-300 dark:bg-neutral-600',
+          subtitle: 'No vitals yet',
+          subtitleClass: 'text-slate-400 dark:text-neutral-500',
+          pillText: 'No vitals',
+          pillClass:
+            'bg-slate-100 dark:bg-[#171719] text-slate-500 dark:text-neutral-400 border-slate-200/70 dark:border-[#262626]',
+        };
+    }
+  }
+
+  if (memberReadings.length === 0) {
+    if (memberMeds.length > 0) {
+      const medLabel = `${memberMeds.length} ${memberMeds.length === 1 ? 'med' : 'meds'}`;
+      return {
+        dotClass: 'bg-slate-300 dark:bg-neutral-600',
+        subtitle: medLabel,
+        subtitleClass: 'text-slate-500 dark:text-neutral-400',
+        pillText: medLabel,
+        pillClass:
+          'bg-slate-100 dark:bg-[#171719] text-slate-600 dark:text-neutral-300 border-slate-200/70 dark:border-[#262626]',
+      };
+    }
+    return {
+      dotClass: 'bg-slate-300 dark:bg-neutral-600',
+      subtitle: 'No vitals yet',
+      subtitleClass: 'text-slate-400 dark:text-neutral-500',
+      pillText: 'No vitals',
+      pillClass:
+        'bg-slate-100 dark:bg-[#171719] text-slate-500 dark:text-neutral-400 border-slate-200/70 dark:border-[#262626]',
+    };
+  }
+
+  const latest = memberReadings[0];
+  let valueLabel = '';
+  if (latest.type === 'bp' && latest.systolic && latest.diastolic) {
+    valueLabel = `${latest.systolic}/${latest.diastolic}`;
+  } else if (latest.type === 'sugar' && latest.sugar) {
+    valueLabel = `${latest.sugar} mg/dL`;
+  } else if (latest.type === 'weight' && latest.weightKg) {
+    valueLabel = `${latest.weightKg} kg`;
+  } else if (latest.type === 'pulse' && latest.pulse) {
+    valueLabel = `${latest.pulse} bpm`;
+  }
+
+  if (latest.status === 'red') {
+    const text = valueLabel ? `${valueLabel} · Alert` : 'Alert';
+    return {
+      dotClass: 'bg-red-500',
+      subtitle: text,
+      subtitleClass: 'text-red-600 dark:text-red-400',
+      pillText: valueLabel || 'Alert',
+      pillClass:
+        'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200/70 dark:border-red-800/60',
+    };
+  }
+
+  if (latest.status === 'amber' || latest.status === 'yellow') {
+    const text = valueLabel ? `${valueLabel} · Watch` : 'Watch';
+    return {
+      dotClass: 'bg-amber-500',
+      subtitle: text,
+      subtitleClass: 'text-amber-600 dark:text-amber-400',
+      pillText: valueLabel || 'Watch',
+      pillClass:
+        'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60',
+    };
+  }
+
+  const text = valueLabel ? `${valueLabel} · Optimal` : 'Optimal';
+  return {
+    dotClass: 'bg-emerald-500',
+    subtitle: text,
+    subtitleClass: 'text-emerald-600 dark:text-emerald-400',
+    pillText: valueLabel || 'Optimal',
+    pillClass:
+      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/60',
+  };
+}
+
 type TierKey = 'grandparents' | 'parents' | 'core' | 'children';
 
+const TIER_LABELS: Record<TierKey, string> = {
+  grandparents: 'Grandparents',
+  parents: 'Parents',
+  core: 'Self & Siblings',
+  children: 'Children & Others',
+};
+
 const GRANDPARENT_RE =
-  /\b(grandfather|grandmother|grandpa|grandma|dada|dadi|dadaji|dadiji|nana|nani|nanaji|naniji)\b/i;
+  /\b(grandparent|grandfather|grandmother|grandpa|grandma|dada|dadi|dadaji|dadiji|nana|nani|nanaji|naniji)\b/i;
 const PARENT_RE =
   /\b(father|mother|papa|mummy|mom|dad|maa|ma|pitaji|uncle|aunt|aunty|chacha|chachi|mama|mami|tau|tai|bua|mausi|father-in-law|mother-in-law)\b/i;
 const CORE_RE =
@@ -450,134 +588,236 @@ export function FamilyTreeCanvas<T extends TreeCanvasMember = TreeCanvasMember>(
   }
 
   return (
-    <div className="w-full overflow-x-auto pb-2 scrollbar-none">
-      <div
-        ref={containerRef}
-        className="relative min-w-fit mx-auto px-4 sm:px-8 pt-6 pb-8 flex flex-col items-center gap-14 sm:gap-16"
-      >
-        {/* Crisp 90° Orthogonal Medical Teal SVG Connector Layer */}
-        <svg
-          width={connectors.width || '100%'}
-          height={connectors.height || '100%'}
-          className="absolute inset-0 pointer-events-none z-0 overflow-visible"
-          aria-hidden="true"
-        >
-          {connectors.paths.map((d, idx) => (
-            <path
-              key={idx}
-              d={d}
-              fill="none"
-              stroke="#14B8A6"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="opacity-85 dark:opacity-90"
-            />
-          ))}
-        </svg>
+    <>
+      {/* ========================================================
+          MOBILE VIEW (< 1024px): ZERO-CLIP VERTICAL GENERATIONAL TREE
+          ======================================================== */}
+      <div className="lg:hidden w-full pt-1 pb-2">
+        {activeTiers.map((tier, tierIdx) => (
+          <div key={tier.key} className="w-full">
+            {tierIdx > 0 && (
+              <div
+                className="w-[2px] h-5 bg-teal-300/80 dark:bg-teal-700/70 mx-auto my-1"
+                aria-hidden="true"
+              />
+            )}
 
-        {/* Generational Rows — Strictly Centered Along 50% Vertical Axis */}
-        {activeTiers.map((tier) => (
-          <div
-            key={tier.key}
-            className="relative z-10 flex justify-center items-start gap-5 sm:gap-8"
-          >
-            {tier.members.map((member) => {
-              const isOverview = isOverviewMember(member);
-              const isManagerNode = isOverview
-                ? member.isManager
-                : member.id === resolvedManagerId;
-              const isSelfNode = isOverview ? member.isSelf : false;
-              const isSelected = selectedMemberId === member.id;
+            <div className="flex justify-center mb-2.5">
+              <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/50 border border-teal-200/70 dark:border-teal-800/60 px-2.5 py-0.5 rounded-full">
+                {TIER_LABELS[tier.key]}
+              </span>
+            </div>
 
-              const cloud = privacyMode
-                ? isOverview
-                  ? isSelfNode && (readings.some((r) => r.memberId === member.id) || medicines.some((m) => m.memberId === member.id))
-                    ? computeMemberStatusCloud(member as unknown as Member, readings, medicines)
-                    : computeOverviewStatusCloud(member.overviewStatus)
-                  : computeMemberStatusCloud(member as Member, readings, medicines)
-                : computeMemberStatusCloud(member as Member, readings, medicines);
+            <div className="flex flex-wrap justify-center gap-2.5">
+              {tier.members.map((member) => {
+                const isOverview = isOverviewMember(member);
+                const isManagerNode = isOverview
+                  ? member.isManager
+                  : member.id === resolvedManagerId;
+                const isSelfNode = isOverview ? member.isSelf : false;
+                const isHighlighted = isSelfNode || (!privacyMode && isManagerNode);
+                const isSelected = selectedMemberId === member.id;
+                const summary = computeMemberMobileVitalSummary(
+                  member,
+                  readings,
+                  medicines,
+                  privacyMode
+                );
 
-              return (
-                <div key={member.id} className="relative flex flex-col items-center">
-                  {/* Tidy Top-Center Docked Status Cloud */}
-                  <div
-                    className={`absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap shadow-2xs flex items-center gap-1 pointer-events-none ${STATUS_CLOUD_STYLES[cloud.tone]}`}
-                  >
-                    <span className="status-emoji-live leading-none" aria-hidden="true">
-                      {cloud.emoji}
-                    </span>
-                    <span className="tabular-nums">{cloud.label}</span>
-                  </div>
-
-                  {/* Uniform-Width Symmetrical Member Node Card */}
+                return (
                   <button
-                    ref={(el) => {
-                      nodeRefs.current[member.id] = el;
-                    }}
+                    key={member.id}
                     type="button"
                     onClick={() => onSelectMember(member)}
                     aria-pressed={isSelected}
-                    className={`group relative z-10 w-[184px] sm:w-[220px] min-h-[78px] px-3.5 py-3 rounded-2xl text-left flex items-center gap-3 cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6] ${
+                    className={`w-[calc(50%-0.35rem)] max-w-[170px] p-3 rounded-2xl border text-center flex flex-col items-center cursor-pointer active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6] ${
                       isSelected
-                        ? 'bg-[#F0FDFA] dark:bg-[#0B1C1B] border-2 border-[#14B8A6] ring-4 ring-[#14B8A6]/15 shadow-md -translate-y-0.5'
-                        : isSelfNode || (!privacyMode && isManagerNode)
-                          ? 'bg-white dark:bg-[#0F0F0F] border-2 border-[#14B8A6]/80 dark:border-[#14B8A6]/80 shadow-sm hover:-translate-y-0.5 hover:border-[#0D9488] hover:shadow-md'
-                          : 'bg-white dark:bg-[#0F0F0F] border border-slate-900/[0.09] dark:border-[#1F1F1F] shadow-2xs hover:-translate-y-0.5 hover:border-[#14B8A6] dark:hover:border-[#14B8A6] hover:shadow-md'
+                        ? 'border-[#14B8A6] ring-2 ring-teal-500/25 bg-teal-50/40 dark:bg-teal-950/30'
+                        : isHighlighted
+                          ? 'border-[#14B8A6] ring-1 ring-teal-500/20 bg-teal-50/30 dark:bg-teal-950/20'
+                          : 'border-slate-200/80 dark:border-[#242424] bg-white dark:bg-[#111]'
                     }`}
                   >
-                    <MemberAvatar
-                      member={member}
-                      size="md"
-                      isSelected={isSelected}
-                      animated={true}
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-[#0E1B2C] dark:text-[#F8FAFC] truncate leading-snug">
-                        {member.name}
-                      </p>
-                      <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] truncate leading-snug mt-0.5">
-                        {member.relation || 'Family Member'}
-                      </p>
-                    </div>
-
-                    {isSelected ? (
+                    {/* Avatar + Integrated 12px Status Dot */}
+                    <div className="relative shrink-0">
+                      <MemberAvatar
+                        member={member}
+                        size="md"
+                        isSelected={isSelected}
+                        animated={true}
+                        className="!w-11 !h-11"
+                      />
                       <span
-                        className="w-5 h-5 rounded-full bg-[#14B8A6]/15 flex items-center justify-center shrink-0"
-                        aria-hidden="true"
-                      >
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488] dark:bg-[#14B8A6]" />
-                      </span>
-                    ) : (
-                      <ChevronRight
-                        className="w-4 h-4 text-[#94A3B8] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] group-hover:translate-x-0.5 transition-all shrink-0"
+                        className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-[#111] ${summary.dotClass}`}
                         aria-hidden="true"
                       />
-                    )}
-                  </button>
-
-                  {/* Compact Role / Self Pills Docked Below Node */}
-                  {(isManagerNode || isSelfNode) && (
-                    <div className="relative z-20 -mt-2.5 flex items-center gap-1 pointer-events-none">
-                      {isSelfNode && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#0D9488] text-white text-[10px] font-bold tracking-wide shadow-xs">
-                          You
-                        </span>
-                      )}
-                      {isManagerNode && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#FF6B2B] text-white text-[10px] font-bold tracking-wide shadow-xs">
-                          Manager
-                        </span>
-                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+
+                    {/* Full Name & Relation */}
+                    <p className="text-[13px] font-bold text-[#0E1B2C] dark:text-white leading-tight mt-2 line-clamp-1 w-full">
+                      {member.name}
+                    </p>
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 leading-tight mt-0.5 line-clamp-1 w-full">
+                      {member.relation || 'Family Member'}
+                    </p>
+
+                    {/* Calm 1-Line Health Status */}
+                    <p
+                      className={`mt-2 text-[10px] font-semibold leading-tight line-clamp-1 w-full tabular-nums ${summary.subtitleClass}`}
+                    >
+                      {summary.subtitle}
+                    </p>
+
+                    {/* Subtle Role Micro-Pill */}
+                    {isManagerNode ? (
+                      <span className="bg-[#FF6B2B] text-white text-[9px] font-bold px-2 py-0.5 rounded-full mt-1.5 leading-tight">
+                        Manager
+                      </span>
+                    ) : isSelfNode ? (
+                      <span className="bg-[#0D9488] text-white text-[9px] font-bold px-2 py-0.5 rounded-full mt-1.5 leading-tight">
+                        You
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ))}
       </div>
-    </div>
+
+      {/* ========================================================
+          DESKTOP VIEW (>= 1024px): UNTOUCHED HORIZONTAL SVG TREE
+          ======================================================== */}
+      <div className="hidden lg:block w-full overflow-x-auto pb-2 scrollbar-none">
+        <div
+          ref={containerRef}
+          className="relative min-w-fit mx-auto px-4 sm:px-8 pt-6 pb-8 flex flex-col items-center gap-14 sm:gap-16"
+        >
+          {/* Crisp 90° Orthogonal Medical Teal SVG Connector Layer */}
+          <svg
+            width={connectors.width || '100%'}
+            height={connectors.height || '100%'}
+            className="absolute inset-0 pointer-events-none z-0 overflow-visible"
+            aria-hidden="true"
+          >
+            {connectors.paths.map((d, idx) => (
+              <path
+                key={idx}
+                d={d}
+                fill="none"
+                stroke="#14B8A6"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="opacity-85 dark:opacity-90"
+              />
+            ))}
+          </svg>
+
+          {/* Generational Rows — Strictly Centered Along 50% Vertical Axis */}
+          {activeTiers.map((tier) => (
+            <div
+              key={tier.key}
+              className="relative z-10 flex justify-center items-start gap-5 sm:gap-8"
+            >
+              {tier.members.map((member) => {
+                const isOverview = isOverviewMember(member);
+                const isManagerNode = isOverview
+                  ? member.isManager
+                  : member.id === resolvedManagerId;
+                const isSelfNode = isOverview ? member.isSelf : false;
+                const isSelected = selectedMemberId === member.id;
+
+                const cloud = privacyMode
+                  ? isOverview
+                    ? isSelfNode && (readings.some((r) => r.memberId === member.id) || medicines.some((m) => m.memberId === member.id))
+                      ? computeMemberStatusCloud(member as unknown as Member, readings, medicines)
+                      : computeOverviewStatusCloud(member.overviewStatus)
+                    : computeMemberStatusCloud(member as Member, readings, medicines)
+                  : computeMemberStatusCloud(member as Member, readings, medicines);
+
+                return (
+                  <div key={member.id} className="relative flex flex-col items-center">
+                    {/* Tidy Top-Center Docked Status Cloud */}
+                    <div
+                      className={`absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap shadow-2xs flex items-center gap-1 pointer-events-none ${STATUS_CLOUD_STYLES[cloud.tone]}`}
+                    >
+                      <span className="status-emoji-live leading-none" aria-hidden="true">
+                        {cloud.emoji}
+                      </span>
+                      <span className="tabular-nums">{cloud.label}</span>
+                    </div>
+
+                    {/* Uniform-Width Symmetrical Member Node Card */}
+                    <button
+                      ref={(el) => {
+                        nodeRefs.current[member.id] = el;
+                      }}
+                      type="button"
+                      onClick={() => onSelectMember(member)}
+                      aria-pressed={isSelected}
+                      className={`group relative z-10 w-[184px] sm:w-[220px] min-h-[78px] px-3.5 py-3 rounded-2xl text-left flex items-center gap-3 cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6] ${
+                        isSelected
+                          ? 'bg-[#F0FDFA] dark:bg-[#0B1C1B] border-2 border-[#14B8A6] ring-4 ring-[#14B8A6]/15 shadow-md -translate-y-0.5'
+                          : isSelfNode || (!privacyMode && isManagerNode)
+                            ? 'bg-white dark:bg-[#0F0F0F] border-2 border-[#14B8A6]/80 dark:border-[#14B8A6]/80 shadow-sm hover:-translate-y-0.5 hover:border-[#0D9488] hover:shadow-md'
+                            : 'bg-white dark:bg-[#0F0F0F] border border-slate-900/[0.09] dark:border-[#1F1F1F] shadow-2xs hover:-translate-y-0.5 hover:border-[#14B8A6] dark:hover:border-[#14B8A6] hover:shadow-md'
+                      }`}
+                    >
+                      <MemberAvatar
+                        member={member}
+                        size="md"
+                        isSelected={isSelected}
+                        animated={true}
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-[#0E1B2C] dark:text-[#F8FAFC] truncate leading-snug">
+                          {member.name}
+                        </p>
+                        <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] truncate leading-snug mt-0.5">
+                          {member.relation || 'Family Member'}
+                        </p>
+                      </div>
+
+                      {isSelected ? (
+                        <span
+                          className="w-5 h-5 rounded-full bg-[#14B8A6]/15 flex items-center justify-center shrink-0"
+                          aria-hidden="true"
+                        >
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488] dark:bg-[#14B8A6]" />
+                        </span>
+                      ) : (
+                        <ChevronRight
+                          className="w-4 h-4 text-[#94A3B8] group-hover:text-[#0D9488] dark:group-hover:text-[#14B8A6] group-hover:translate-x-0.5 transition-all shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+
+                    {/* Compact Role / Self Pills Docked Below Node */}
+                    {(isManagerNode || isSelfNode) && (
+                      <div className="relative z-20 -mt-2.5 flex items-center gap-1 pointer-events-none">
+                        {isSelfNode && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#0D9488] text-white text-[10px] font-bold tracking-wide shadow-xs">
+                            You
+                          </span>
+                        )}
+                        {isManagerNode && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#FF6B2B] text-white text-[10px] font-bold tracking-wide shadow-xs">
+                            Manager
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }

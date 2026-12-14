@@ -35,6 +35,7 @@ app.use('/api/consult', require('./routes/consultRoutes'));
 app.use('/api/ai', require('./routes/aiRoutes'));
 app.use('/api/payments', require('./routes/paymentRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 
 // Unknown /api routes return JSON, not the website
 app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found' }));
@@ -49,6 +50,7 @@ app.use(
       // Critical PWA control files must never be served stale from HTTP/CDN caches
       if (
         relPath === '/sw.js' ||
+        relPath === '/sw-push.js' ||
         relPath === '/registerSW.js' ||
         relPath === '/manifest.json' ||
         relPath === '/index.html' ||

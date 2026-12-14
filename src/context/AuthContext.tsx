@@ -4,6 +4,7 @@ import { Family, Member, User, UserRole } from '../types';
 import { clearAllBackHandlers } from '../utils/backNavigation';
 import { clearBootCache, readBootCache, writeBootCache } from '../utils/bootCache';
 import { clearAllOfflineReports } from '../utils/reportsOfflineDb';
+import { unsubscribeThisDevice } from '../utils/pushClient';
 
 export type SyncStatus = 'idle' | 'syncing' | 'offline';
 
@@ -56,6 +57,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
 
   const clearAllSessionData = useCallback(() => {
+    const tokenBeforeClear = api.getToken();
+    void unsubscribeThisDevice(tokenBeforeClear).catch(() => {});
     api.logoutUser();
     clearBootCache();
     clearAllBackHandlers();

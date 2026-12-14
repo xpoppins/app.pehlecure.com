@@ -5,6 +5,7 @@ const Alert = require('../models/Alert');
 const Member = require('../models/Member');
 const Family = require('../models/Family');
 const { FREE_READINGS, currentPrice } = require('../config/plans');
+const { dispatchVitalPushAsync } = require('../utils/notificationDispatcher');
 
 exports.addReading = async (req, res, next) => {
   try {
@@ -71,6 +72,12 @@ exports.addReading = async (req, res, next) => {
         valueText: type === 'bp' ? `${data.systolic}/${data.diastolic} mmHg` : type === 'sugar' ? `${data.sugar} mg/dL` : `${data.weightKg} kg`,
         message: `${member?.name || 'Member'}'s ${type.toUpperCase()} is in ${data.status.toUpperCase()} range`,
       });
+    }
+
+    try {
+      void dispatchVitalPushAsync(reading, access.member, req.user.familyId);
+    } catch {
+      // Non-blocking: never delay or fail reading creation
     }
 
     res.status(201).json(reading);
