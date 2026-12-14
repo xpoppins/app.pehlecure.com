@@ -74,6 +74,9 @@ async function sendPushToUser(userId, payload) {
     return { sent: 0, failed: 0, removed: 0, skipped: false };
   }
 
+  const isHighUrgency =
+    payload?.urgency === 'high' || payload?.tag === 'pehlecure-test';
+
   const normalizedPayload = JSON.stringify({
     title: String(payload?.title || 'pehleCURE'),
     body: String(payload?.body || ''),
@@ -81,13 +84,12 @@ async function sendPushToUser(userId, payload) {
     url: typeof payload?.url === 'string' && payload.url.startsWith('/') ? payload.url : '/#/',
     icon: payload?.icon || DEFAULT_PUSH_ICON,
     badge: payload?.badge || DEFAULT_PUSH_ICON,
-    urgency: payload?.urgency === 'high' ? 'high' : 'normal',
+    urgency: isHighUrgency ? 'high' : 'normal',
   });
 
-  const sendOptions = {
-    TTL: payload?.urgency === 'high' ? 3600 : 14400,
-    urgency: payload?.urgency === 'high' ? 'high' : 'normal',
-  };
+  const sendOptions = isHighUrgency
+    ? { urgency: 'high', TTL: 120 }
+    : { urgency: 'normal', TTL: 14400 };
 
   let sent = 0;
   let failed = 0;
