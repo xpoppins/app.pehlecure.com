@@ -142,6 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       const res = await api.login(email, password || '');
+      clearBootCache();
       api.setToken(res.token);
       setUser(res.user);
       const [fam, mems] = await Promise.all([api.getFamily(), api.getMembers()]);
@@ -162,6 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       const res = await api.registerManager(name, email, password, familyName);
+      clearBootCache();
       api.setToken(res.token);
       setUser(res.user);
       setFamily(res.family);
@@ -188,6 +190,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       const res = await api.joinFamily(name, email, password, inviteCode, profile);
+      clearBootCache();
       api.setToken(res.token);
       setUser(res.user);
       const fam = await api.getFamily();
@@ -224,6 +227,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const switchDemo = async (role: UserRole) => {
     setLoading(true);
     try {
+      clearBootCache();
       const res = await api.switchDemoUser(role);
       const switchedUser = res.user || res;
       setUser(switchedUser);

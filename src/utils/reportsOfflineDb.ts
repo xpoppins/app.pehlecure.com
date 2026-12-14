@@ -303,6 +303,74 @@ export async function deleteReportFileOffline(reportId: string): Promise<void> {
 }
 
 /**
+ * Removes any previously cached sample/mock report entries and file blobs
+ * for a given user scope from IndexedDB so real logged-in users immediately
+ * reflect only their genuine uploaded documents without manual cache clearing.
+ */
+export async function purgeSampleReportsOffline<TReport = any, TStats = any>(
+  scopeKey: string,
+  isSampleReport: (report: TReport) => boolean,
+  recomputeStats?: (reports: TReport[]) => TStats
+): Promise<{ reports: TReport[]; stats: TStats | null; purgedCount: number }> {
+  const db = await openVaultDb();
+  if (!db) return { reports: [], stats: null, purgedCount: 0 };
+
+  let cleanedReports: TReport[] = [];
+  let nextStats: TStats | null = null;
+  let purgedCount = 0;
+
+  try {
+    const manifest = await getManifestOffline<TReport, TStats>(scopeKey);
+    const removedIds = new Set<string>();
+
+    if (manifest && Array.isArray(manifest.reports)) {
+      const kept: TReport[] = [];
+      for (const item of manifest.reports) {
+        if (isSampleReport(item)) {
+          purgedCount += 1;
+          const id = (item as { id?: string })?.id;
+          if (id) removedIds.add(id);
+        } else {
+          kept.push(item);
+        }
+      }
+      cleanedReports = kept;
+      nextStats =
+        purgedCount > 0 && recomputeStats
+          ? recomputeStats(kept)
+          : manifest.stats ?? (recomputeStats ? recomputeStats(kept) : null);
+
+      if (purgedCount > 0) {
+        await saveManifestOffline(scopeKey, kept, nextStats);
+      }
+    }
+
+    // Also scan cached file blobs for this scope to delete any lingering sample/mock/demo blobs
+    const tx = db.transaction(STORE_FILES, 'readwrite');
+    const filesStore = tx.objectStore(STORE_FILES);
+    const scopedFiles = await wrapRequest<OfflineFileEntry[]>(
+      filesStore.index('scopeKey').getAll(scopeKey)
+    );
+
+    for (const fileEntry of scopedFiles) {
+      if (
+        removedIds.has(fileEntry.reportId) ||
+        /^(sample|mock|demo)[_-]/i.test(fileEntry.reportId)
+      ) {
+        await wrapRequest(filesStore.delete(fileEntry.reportId));
+        if (!removedIds.has(fileEntry.reportId)) {
+          purgedCount += 1;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[reportsOfflineDb] purgeSampleReportsOffline warning:', err);
+  }
+
+  return { reports: cleanedReports, stats: nextStats, purgedCount };
+}
+
+/**
  * Wipes EVERY cached manifest and medical report Blob from IndexedDB.
  * Called automatically on Logout in `AuthContext.tsx` so private family
  * medical records never remain on a shared device after signing out.

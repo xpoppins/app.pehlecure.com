@@ -201,8 +201,15 @@ export const MemberRegisterDrawer: React.FC<MemberRegisterDrawerProps> = ({
   const latestWeight = useMemo(() => readings.find((r) => r.type === 'weight') || null, [readings]);
 
   const bmiData = useMemo(() => {
-    if (!latestWeight?.weightKg) return null;
-    return bmiInfo(latestWeight.weightKg, member?.heightCm || 168);
+    if (
+      !latestWeight?.weightKg ||
+      latestWeight.weightKg <= 0 ||
+      !member?.heightCm ||
+      member.heightCm <= 0
+    ) {
+      return null;
+    }
+    return bmiInfo(latestWeight.weightKg, member.heightCm);
   }, [latestWeight, member?.heightCm]);
 
   const filteredReadings = useMemo(() => {

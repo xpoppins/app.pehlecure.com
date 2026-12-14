@@ -31,8 +31,18 @@ export const History: React.FC = () => {
 
   const [selectedMemberId, setSelectedMemberId] = useState<string>(() => {
     if (!isManager && user?.memberId) return user.memberId;
-    return targetMemberParam || (members[0]?.id || 'm2');
+    return targetMemberParam || user?.memberId || members[0]?.id || '';
   });
+
+  useEffect(() => {
+    if (!isManager && user?.memberId) {
+      if (selectedMemberId !== user.memberId) setSelectedMemberId(user.memberId);
+      return;
+    }
+    if (members.length > 0 && (!selectedMemberId || !members.some((m) => m.id === selectedMemberId))) {
+      setSelectedMemberId(targetMemberParam || user?.memberId || members[0].id);
+    }
+  }, [isManager, user?.memberId, members, selectedMemberId, targetMemberParam]);
 
   const [activeTab, setActiveTab] = useState<ReadingType>(initialTab);
   const [activeRange, setActiveRange] = useState<7 | 30 | 90>(30);
@@ -52,6 +62,11 @@ export const History: React.FC = () => {
   const currentMember = members.find((m) => m.id === selectedMemberId);
 
   const fetchReadings = async () => {
+    if (!selectedMemberId) {
+      setReadings([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const data = await api.getReadings({

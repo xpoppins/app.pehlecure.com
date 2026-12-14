@@ -630,7 +630,6 @@ async function startServer() {
       userId,
       name,
       relation: 'Self / Manager',
-      gender: 'other',
       conditions: [],
       hasLogin: true,
     };
@@ -645,7 +644,7 @@ async function startServer() {
       role: 'manager',
       familyId,
       memberId,
-      onboardingCompleted: true,
+      onboardingCompleted: false,
     };
     users.push(newUser);
 
@@ -1019,13 +1018,36 @@ async function startServer() {
 
   app.post('/api/family/members', authMiddleware, managerOnly, (req, res) => {
     const user = (req as any).user as StoredUser;
+    const body = req.body || {};
+    const parsedHeight =
+      body.heightCm !== undefined && body.heightCm !== null && body.heightCm !== ''
+        ? Number(body.heightCm)
+        : undefined;
+    const validHeight =
+      typeof parsedHeight === 'number' && Number.isFinite(parsedHeight) && parsedHeight > 0
+        ? parsedHeight
+        : undefined;
+    const validGender =
+      body.gender === 'male' || body.gender === 'female' || body.gender === 'other'
+        ? body.gender
+        : undefined;
+    const cleanDob = typeof body.dob === 'string' && body.dob.trim() ? body.dob.trim() : undefined;
+
     const newMember: Member = {
-      ...req.body,
       id: 'm_' + Date.now(),
       familyId: user.familyId,
+      name: typeof body.name === 'string' ? body.name.trim() : '',
+      relation: typeof body.relation === 'string' ? body.relation.trim() : '',
+      ...(validGender ? { gender: validGender } : {}),
+      ...(cleanDob ? { dob: cleanDob } : {}),
+      ...(validHeight ? { heightCm: validHeight } : {}),
       hasLogin: false,
-      conditions: req.body.conditions || [],
-      goals: req.body.goals || [],
+      conditions: Array.isArray(body.conditions) ? body.conditions : [],
+      goals: Array.isArray(body.goals) ? body.goals : [],
+      notes: typeof body.notes === 'string' ? body.notes.trim() : '',
+      ...(body.emergencyContact && (body.emergencyContact.name || body.emergencyContact.phone)
+        ? { emergencyContact: body.emergencyContact }
+        : {}),
     };
     members.push(newMember);
     res.status(201).json(newMember);

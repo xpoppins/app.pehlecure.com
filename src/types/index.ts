@@ -39,7 +39,7 @@ export interface Member {
   userId?: string;
   name: string;
   relation: string;
-  gender: 'male' | 'female' | 'other';
+  gender?: 'male' | 'female' | 'other';
   dob?: string;
   heightCm?: number;
   conditions: string[];

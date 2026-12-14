@@ -494,8 +494,14 @@ export const ShareDoctorReport: React.FC<ShareDoctorReportProps> = ({
                 {member.name}
               </h2>
               <p className="text-xs font-semibold text-[#64748B] dark:text-[#A1A1AA]">
-                {member.relation} • {member.gender} • Born {formattedDob} • Height:{' '}
-                {member.heightCm || '168'} cm
+                {[
+                  member.relation || null,
+                  member.gender || null,
+                  member.dob ? `Born ${formattedDob}` : null,
+                  member.heightCm && member.heightCm > 0 ? `Height: ${member.heightCm} cm` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' • ')}
               </p>
             </div>
             <div className="text-right text-[11px] font-semibold text-[#64748B] dark:text-[#A1A1AA] shrink-0 whitespace-nowrap tabular-nums">

@@ -6,7 +6,7 @@ const memberSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     name: { type: String, required: true, trim: true },
     relation: { type: String, default: '' },
-    gender: { type: String, enum: ['male', 'female', 'other'], default: 'male' },
+    gender: { type: String, enum: ['male', 'female', 'other'] },
     dob: { type: Date },
     heightCm: { type: Number },
     conditions: [{ type: String }],

@@ -115,9 +115,26 @@ function compactMedicine(med: Medicine): Medicine {
   };
 }
 
+const DEMO_FAMILY_IDS = new Set(['f1']);
+const DEMO_USER_IDS = new Set(['u1', 'u2', 'u3', 'u4']);
+const DEMO_MEMBER_IDS = new Set(['m1', 'm2', 'm3', 'm4']);
+const DEMO_MED_IDS = new Set(['med1', 'med2', 'med3', 'med4', 'med5', 'med6']);
+
+function isDemoBootUser(user: Partial<User> | null | undefined): boolean {
+  if (!user) return false;
+  const email = (user.email || '').toLowerCase();
+  return (
+    DEMO_USER_IDS.has(String(user.id || '')) ||
+    DEMO_FAMILY_IDS.has(String(user.familyId || '')) ||
+    email.endsWith('@sharma.in') ||
+    email.includes('demo@pehlecure')
+  );
+}
+
 /**
  * Reads and validates the minute boot cache for instant 0ms PWA hydration.
- * Automatically rejects corrupted, expired (> 7 days), or token-mismatched caches.
+ * Automatically rejects corrupted, expired (> 7 days), or token-mismatched caches,
+ * and purges any stale Demo Mode entries when hydrating a real user account.
  */
 export function readBootCache(token: string | null | undefined): BootCacheSnapshot | null {
   try {
@@ -144,17 +161,69 @@ export function readBootCache(token: string | null | undefined): BootCacheSnapsh
       return null;
     }
 
+    const isDemo = isDemoBootUser(parsed.user);
+    const rawMembers = Array.isArray(parsed.members) ? parsed.members : [];
+    const safeMembers = isDemo
+      ? rawMembers
+      : rawMembers.filter(
+          (m) =>
+            m &&
+            !DEMO_MEMBER_IDS.has(String(m.id || '')) &&
+            !DEMO_FAMILY_IDS.has(String(m.familyId || ''))
+        );
+
+    const safeSelectedMemberId =
+      !isDemo && parsed.selectedMemberId && DEMO_MEMBER_IDS.has(String(parsed.selectedMemberId))
+        ? undefined
+        : parsed.selectedMemberId;
+
+    const rawVitals = parsed.latestVitalsByMember || {};
+    const safeVitals: Record<string, Reading[]> = {};
+    for (const [memberId, list] of Object.entries(rawVitals)) {
+      if (!isDemo && DEMO_MEMBER_IDS.has(memberId)) continue;
+      if (!Array.isArray(list)) continue;
+      safeVitals[memberId] = isDemo
+        ? list
+        : list.filter(
+            (r) =>
+              r &&
+              !DEMO_MEMBER_IDS.has(String(r.memberId || '')) &&
+              !DEMO_FAMILY_IDS.has(String(r.familyId || ''))
+          );
+    }
+
+    const rawMeds = parsed.activeMedsByMember || {};
+    const safeMeds: Record<string, Medicine[]> = {};
+    for (const [memberId, list] of Object.entries(rawMeds)) {
+      if (!isDemo && DEMO_MEMBER_IDS.has(memberId)) continue;
+      if (!Array.isArray(list)) continue;
+      safeMeds[memberId] = isDemo
+        ? list
+        : list.filter(
+            (med) =>
+              med &&
+              !DEMO_MED_IDS.has(String(med.id || '')) &&
+              !DEMO_MEMBER_IDS.has(String(med.memberId || '')) &&
+              !DEMO_FAMILY_IDS.has(String(med.familyId || ''))
+          );
+    }
+
+    const safeFamily =
+      !isDemo && parsed.family && DEMO_FAMILY_IDS.has(String(parsed.family.id || ''))
+        ? null
+        : parsed.family || null;
+
     return {
       version: CACHE_VERSION,
       appVersion: typeof parsed.appVersion === 'string' ? parsed.appVersion : undefined,
       cachedAt: parsed.cachedAt,
       tokenSig: parsed.tokenSig,
       user: parsed.user,
-      family: parsed.family || null,
-      selectedMemberId: parsed.selectedMemberId,
-      members: Array.isArray(parsed.members) ? parsed.members : [],
-      latestVitalsByMember: parsed.latestVitalsByMember || {},
-      activeMedsByMember: parsed.activeMedsByMember || {},
+      family: safeFamily,
+      selectedMemberId: safeSelectedMemberId,
+      members: safeMembers,
+      latestVitalsByMember: safeVitals,
+      activeMedsByMember: safeMeds,
       unreadAlertsCount: typeof parsed.unreadAlertsCount === 'number' ? parsed.unreadAlertsCount : 0,
     };
   } catch {

@@ -774,7 +774,7 @@ interface HelpSupportModalProps {
 export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, userEmail, onClose }) => {
   if (!isOpen) return null;
 
-  const issueHref = `mailto:support@pehlecure.in?subject=${encodeURIComponent(
+  const issueHref = `mailto:support.pehlecure@gmail.com?subject=${encodeURIComponent(
     'pehleCURE Support Request'
   )}&body=${encodeURIComponent(`Account Email: ${userEmail}\nApp Version: v1.0.0\n\nDescribe your question or issue:\n`)}`;
 
@@ -812,22 +812,30 @@ export const HelpSupportModal: React.FC<HelpSupportModalProps> = ({ isOpen, user
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <a
-            href="https://wa.me/919876500000?text=Hi%20pehleCURE%20Support%2C%20I%20need%20help%20with%20my%20family%20account."
+            href="https://wa.me/918318809636?text=Hi%20pehleCURE%20Support%2C%20I%20need%20help%20with%20my%20family%20account."
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+            className="min-h-[54px] px-3 py-2.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-white flex flex-col items-center justify-center gap-0.5 text-center transition-colors"
           >
-            <MessageCircle className="w-4 h-4" />
-            <span>WhatsApp Help</span>
+            <span className="text-xs font-bold inline-flex items-center gap-1.5">
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>WhatsApp Help</span>
+            </span>
+            <span className="text-[11px] font-medium text-white/90 tabular-nums">+91 8318809636</span>
           </a>
           <a
             href={issueHref}
-            className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#F2F2F7] dark:bg-[#141416] border border-slate-900/10 dark:border-[#242428] text-[#0E1B2C] dark:text-white text-xs font-bold flex items-center justify-center gap-1.5"
+            className="min-h-[54px] px-3 py-2.5 rounded-xl bg-[#F2F2F7] dark:bg-[#141416] hover:bg-slate-200/80 dark:hover:bg-[#1C1C20] border border-slate-900/10 dark:border-[#242428] text-[#0E1B2C] dark:text-white flex flex-col items-center justify-center gap-0.5 text-center transition-colors"
           >
-            <Mail className="w-4 h-4 text-[#0D9488]" />
-            <span>Report an Issue</span>
+            <span className="text-xs font-bold inline-flex items-center gap-1.5">
+              <Mail className="w-4 h-4 text-[#0D9488] shrink-0" />
+              <span>Report an Issue</span>
+            </span>
+            <span className="text-[10px] font-medium text-[#64748B] dark:text-[#A1A1AA] truncate max-w-full">
+              support.pehlecure@gmail.com
+            </span>
           </a>
         </div>
 

@@ -193,15 +193,38 @@ export const Reports: React.FC = () => {
     [family?.id, user?.familyId, user?.role, user?.memberId]
   );
 
-  // Core vault state
+  // Core vault state (strictly initialized empty — never pre-populated with sample data)
   const [reports, setReports] = useState<ReportRecord[]>([]);
   const [stats, setStats] = useState<VaultStats>(() => computeLocalVaultStats([]));
   const [dataSource, setDataSource] = useState<'cloud' | 'offline' | 'local_vault'>('cloud');
   const [loading, setLoading] = useState(true);
+  const [syncError, setSyncError] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [cachedIds, setCachedIds] = useState<Set<string>>(new Set());
+
+  const isDemoMode = useMemo(() => {
+    if (!user) return false;
+    if ((user as { isDemo?: boolean }).isDemo) return true;
+    const email = (user.email || '').trim().toLowerCase();
+    if (
+      email.endsWith('@sharma.in') ||
+      email.endsWith('@demo.pehlecure.com') ||
+      email.startsWith('demo@')
+    ) {
+      return true;
+    }
+    if (['u1', 'u2', 'u4'].includes(user.id)) return true;
+    try {
+      return (
+        localStorage.getItem('pehlecure_demo_mode') === 'true' ||
+        sessionStorage.getItem('pehlecure_demo_mode') === 'true'
+      );
+    } catch {
+      return false;
+    }
+  }, [user]);
 
   // Single unified member filter + bottom card category filter & search
   const [selectedMemberId, setSelectedMemberId] = useState<string>('all');
@@ -300,10 +323,11 @@ export const Reports: React.FC = () => {
     };
   }, []);
 
-  // Load reports from R2 / IndexedDB Offline Vault
+  // Load reports from Cloud Vault / IndexedDB Offline Vault
   const loadVault = useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    setSyncError(false);
     try {
       const result = await listReports({
         scopeKey,
@@ -311,18 +335,20 @@ export const Reports: React.FC = () => {
         members,
         isManager,
         ownMemberId: user.memberId || currentMember?.id,
+        isDemoMode,
       });
       setReports(result.reports);
       setStats(result.stats);
       setDataSource(result.source);
+      setSyncError(Boolean(result.syncError));
       const ids = await getCachedReportIds(scopeKey);
       setCachedIds(ids);
-    } catch (err: any) {
-      showToast(err?.message || 'Unable to load reports right now.');
+    } catch {
+      setSyncError(true);
     } finally {
       setLoading(false);
     }
-  }, [user, family?.id, members, isManager, currentMember?.id, scopeKey, showToast]);
+  }, [user, family?.id, members, isManager, currentMember?.id, scopeKey, isDemoMode]);
 
   useEffect(() => {
     loadVault();
@@ -347,6 +373,10 @@ export const Reports: React.FC = () => {
   );
   const scopedRxCount = useMemo(
     () => memberScopedReports.filter((r) => r.category === 'prescription').length,
+    [memberScopedReports]
+  );
+  const scopedDoctorPdfCount = useMemo(
+    () => memberScopedReports.filter((r) => r.category === 'doctor_pdf').length,
     [memberScopedReports]
   );
   const scopedOfflineCount = useMemo(
@@ -782,6 +812,29 @@ export const Reports: React.FC = () => {
           </div>
         )}
 
+        {/* Calm Inline Sync Retry Banner (shown when vault sync fails while online) */}
+        {isOnline && syncError && !loading && (
+          <button
+            type="button"
+            onClick={() => void loadVault()}
+            className="w-full rounded-2xl bg-slate-100/90 dark:bg-[#121215] border border-slate-200/90 dark:border-[#242428] hover:border-teal-500/60 px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-white dark:bg-[#1A1A1E] border border-slate-200/80 dark:border-[#2A2A2E] text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                <RefreshCw className="w-4 h-4" />
+              </div>
+              <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-neutral-200">
+                {language === 'hi'
+                  ? 'अभी वॉल्ट सिंक नहीं हो सका। पुनः प्रयास करने के लिए टैप करें।'
+                  : 'Unable to sync vault right now. Tap to retry.'}
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-teal-700 dark:text-teal-400 whitespace-nowrap shrink-0">
+              {language === 'hi' ? 'पुनः प्रयास' : 'Retry'}
+            </span>
+          </button>
+        )}
+
         {/* =================================================================
             3. CALM MIDDLE ROW (2-COLUMN BENTO: 8 cols Dropzone + 4 cols Status)
            ================================================================= */}
@@ -937,10 +990,16 @@ export const Reports: React.FC = () => {
                 </span>
 
                 <div className="flex items-center gap-2 ml-auto">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold tabular-nums">
-                    {scopedOfflineCount}/{memberScopedReports.length}{' '}
-                    {language === 'hi' ? 'ऑफ़लाइन ✓' : 'Cached Offline ✓'}
-                  </span>
+                  {memberScopedReports.length === 0 ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-neutral-900 text-slate-600 dark:text-neutral-400 font-semibold tabular-nums">
+                      0 {language === 'hi' ? 'ऑफ़लाइन कैश्ड' : 'Cached Offline'}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold tabular-nums">
+                      {scopedOfflineCount}/{memberScopedReports.length}{' '}
+                      {language === 'hi' ? 'ऑफ़लाइन ✓' : 'Cached Offline ✓'}
+                    </span>
+                  )}
 
                   <button
                     type="button"
@@ -1007,7 +1066,10 @@ export const Reports: React.FC = () => {
                   },
                   {
                     id: 'doctor_pdf' as FilterTab,
-                    label: language === 'hi' ? 'डॉक्टर PDF' : 'Doctor PDFs',
+                    label:
+                      language === 'hi'
+                        ? `डॉक्टर PDF (${scopedDoctorPdfCount})`
+                        : `Doctor PDFs (${scopedDoctorPdfCount})`,
                   },
                 ]
               ).map((tab) => {
@@ -1152,24 +1214,44 @@ export const Reports: React.FC = () => {
             </div>
           ) : filteredReports.length === 0 ? (
             activeTab === 'doctor_pdf' ? null : (
-              <div className="rounded-2xl border border-dashed border-slate-200 dark:border-[#242428] py-12 px-4 text-center space-y-2">
-                <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto">
+              <div className="rounded-2xl border border-dashed border-slate-200 dark:border-[#242428] bg-slate-50/40 dark:bg-[#0E0E10] py-12 px-5 text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-[#2DD4BF] flex items-center justify-center mx-auto">
                   <FileText className="w-6 h-6" />
                 </div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white">
-                  {searchQuery
-                    ? language === 'hi'
-                      ? 'कोई मिलती-जुलती रिपोर्ट नहीं मिली'
-                      : 'No matching reports found'
-                    : language === 'hi'
-                    ? 'इस श्रेणी में अभी कोई रिपोर्ट नहीं है'
-                    : 'No saved reports in this view yet'}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-neutral-400 max-w-sm mx-auto">
-                  {language === 'hi'
-                    ? 'अपना पहला प्रिस्क्रिप्शन या लैब रिपोर्ट PDF जोड़ने के लिए ऊपर "Browse File" या "+ Upload Report" दबाएं।'
-                    : 'Drop a prescription photo or lab PDF above, or tap "+ Upload Report" to save your first document privately.'}
-                </p>
+                <div className="space-y-1">
+                  <p className="text-base font-bold text-slate-900 dark:text-white font-heading">
+                    {searchQuery
+                      ? language === 'hi'
+                        ? 'कोई मिलती-जुलती रिपोर्ट नहीं मिली'
+                        : 'No matching reports found'
+                      : language === 'hi'
+                      ? 'अभी कोई रिपोर्ट अपलोड नहीं की गई है'
+                      : 'No reports uploaded yet'}
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
+                    {searchQuery
+                      ? language === 'hi'
+                        ? 'किसी अन्य टेस्ट, डॉक्टर या लैब के नाम से खोजकर देखें।'
+                        : 'Try clearing your search or searching by another test, doctor, or lab name.'
+                      : language === 'hi'
+                      ? 'AES-256 एन्क्रिप्शन और ऑफ़लाइन एक्सेस के साथ सुरक्षित रखने के लिए ऊपर प्रिस्क्रिप्शन या लैब रिपोर्ट अपलोड करें।'
+                      : 'Upload prescriptions or lab reports above to store them securely with AES-256 encryption and offline access.'}
+                  </p>
+                </div>
+                {!searchQuery && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openUploadModalWithFile(null)}
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FF6B2B] hover:bg-[#EA580C] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm shadow-[#FF6B2B]/20 active:scale-[0.98] transition-all cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" strokeWidth={2.5} />
+                      <span>
+                        {language === 'hi' ? 'पहली रिपोर्ट अपलोड करें' : 'Upload First Report'}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
             )
           ) : (

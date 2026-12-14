@@ -31,7 +31,48 @@ exports.getMembers = async (req, res, next) => {
 
 exports.addMember = async (req, res, next) => {
   try {
-    const member = await Member.create({ ...req.body, familyId: req.user.familyId, hasLogin: false });
+    const body = req.body || {};
+    const payload = {
+      familyId: req.user.familyId,
+      name: typeof body.name === 'string' ? body.name.trim() : '',
+      relation: typeof body.relation === 'string' ? body.relation.trim() : '',
+      conditions: Array.isArray(body.conditions) ? body.conditions : [],
+      goals: Array.isArray(body.goals) ? body.goals : [],
+      notes: typeof body.notes === 'string' ? body.notes.trim() : '',
+      hasLogin: false,
+    };
+
+    if (body.gender === 'male' || body.gender === 'female' || body.gender === 'other') {
+      payload.gender = body.gender;
+    }
+
+    if (body.dob && typeof body.dob === 'string' && body.dob.trim()) {
+      const parsedDob = new Date(body.dob.trim());
+      if (!Number.isNaN(parsedDob.getTime())) {
+        payload.dob = parsedDob;
+      }
+    }
+
+    if (body.heightCm !== undefined && body.heightCm !== null && body.heightCm !== '') {
+      const parsedHeight = Number(body.heightCm);
+      if (Number.isFinite(parsedHeight) && parsedHeight > 0) {
+        payload.heightCm = parsedHeight;
+      }
+    }
+
+    if (body.emergencyContact && (body.emergencyContact.name || body.emergencyContact.phone)) {
+      payload.emergencyContact = {
+        name: typeof body.emergencyContact.name === 'string' ? body.emergencyContact.name.trim() : '',
+        phone: typeof body.emergencyContact.phone === 'string' ? body.emergencyContact.phone.trim() : '',
+        relation: typeof body.emergencyContact.relation === 'string' ? body.emergencyContact.relation.trim() : '',
+      };
+    }
+
+    if (typeof body.avatarUrl === 'string' && body.avatarUrl.trim()) {
+      payload.avatarUrl = body.avatarUrl.trim();
+    }
+
+    const member = await Member.create(payload);
     res.status(201).json(member);
   } catch (err) { next(err); }
 };

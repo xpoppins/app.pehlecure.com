@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>pehleCURE — System Architecture &amp; Real Working Model Report</title>
+  <style>
+    :root {
+      --navy: #0E1B2C;
+      --navy-soft: #1E293B;
+      --teal: #0D9488;
+      --teal-dark: #0F766E;
+      --teal-soft: #E6F7F5;
+      --orange: #FF6B2B;
+      --orange-soft: #FFF3ED;
+      --red: #DC2626;
+      --red-soft: #FEE2E2;
+      --amber: #B45309;
+      --amber-soft: #FEF3C7;
+      --green: #047857;
+      --green-soft: #DCFCE7;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748B;
+      --slate-200: #E2E8F0;
+      --slate-100: #F1F5F9;
+      --slate-50: #F8FAFC;
+      --white: #FFFFFF;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 14mm;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: #EEF2F6;
+      color: var(--navy);
+      line-height: 1.52;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
+    /* Floating Print Action Bar (Hidden when printing) */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(14, 27, 44, 0.96);
+      backdrop-filter: blur(10px);
+      color: var(--white);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 4px 18px rgba(14, 27, 44, 0.18);
+    }
+
+    .toolbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .toolbar-brand .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--orange);
+      display: inline-block;
+    }
+
+    .toolbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-nav a {
+      color: #CBD5E1;
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .toolbar-nav a:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+    }
+
+    .print-btn {
+      background: var(--orange);
+      color: var(--white);
+      border: none;
+      border-radius: 10px;
+      padding: 9px 18px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(255, 107, 43, 0.35);
+      white-space: nowrap;
+    }
+
+    .print-btn:hover {
+      background: #EA580C;
+    }
+
+    /* Main Document Container */
+    .document {
+      max-width: 210mm;
+      margin: 24px auto 48px;
+      background: var(--white);
+      box-shadow: 0 10px 36px rgba(14, 27, 44, 0.1);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .page-inner {
+      padding: 32px 36px 40px;
+    }
+
+    /* Cover Header */
+    .cover {
+      background: linear-gradient(135deg, #0E1B2C 0%, #112B3C 62%, #0D4A4B 100%);
+      color: var(--white);
+      padding: 34px 36px 30px;
+      border-bottom: 4px solid var(--orange);
+    }
+
+    .cover-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .brand-wordmark {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-wordmark span.teal {
+      color: #2DD4BF;
+    }
+
+    .doc-tag {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #CCFBF1;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .cover h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .cover .subtitle {
+      font-size: 13.5px;
+      color: #CBD5E1;
+      max-width: 650px;
+      margin-bottom: 20px;
+    }
+
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .meta-item {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .meta-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #94A3B8;
+      font-weight: 700;
+    }
+
+    .meta-value {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--white);
+      margin-top: 2px;
+    }
+
+    /* Headings & Sections */
+    .section {
+      margin-top: 28px;
+    }
+
+    .section:first-child {
+      margin-top: 0;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--navy);
+      margin-bottom: 14px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .sec-num {
+      background: var(--teal);
+      color: var(--white);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    .section-header h2 {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.015em;
+    }
+
+    h3 {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--navy);
+      margin: 16px 0 7px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    h4 {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--teal-dark);
+      margin: 10px 0 4px;
+      break-after: avoid;
+    }
+
+    p {
+      margin-bottom: 9px;
+      color: var(--slate-700);
+    }
+
+    ul, ol {
+      margin: 0 0 10px 18px;
+      color: var(--slate-700);
+    }
+
+    li {
+      margin-bottom: 4px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--slate-100);
+      color: var(--navy);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      border: 1px solid #E2E8F0;
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.48;
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 13px 15px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 10px 0 14px;
+      border: 1px solid #1E293B;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    /* Callouts & Cards */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 10px 0 14px;
+    }
+
+    .card-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+
+    .card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 12px 14px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .card-teal {
+      background: var(--teal-soft);
+      border-color: rgba(13, 148, 136, 0.3);
+    }
+
+    .card-orange {
+      background: var(--orange-soft);
+      border-color: rgba(255, 107, 43, 0.3);
+    }
+
+    .callout {
+      border-left: 4px solid var(--teal);
+      background: var(--teal-soft);
+      padding: 10px 14px;
+      border-radius: 0 8px 8px 0;
+      margin: 10px 0 14px;
+      font-size: 12px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .callout-orange {
+      border-left-color: var(--orange);
+      background: var(--orange-soft);
+    }
+
+    .callout-navy {
+      border-left-color: var(--navy);
+      background: var(--slate-100);
+    }
+
+    .diagram-box {
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 12px;
+      margin: 12px 0 16px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .diagram-caption {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 16px;
+      font-size: 11.2px;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    th {
+      background: var(--navy);
+      color: var(--white);
+      text-align: left;
+      padding: 7px 9px;
+      font-weight: 700;
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+    }
+
+    td {
+      padding: 6.5px 9px;
+      border-bottom: 1px solid var(--slate-200);
+      vertical-align: top;
+      color: var(--slate-700);
+    }
+
+    tbody tr:nth-child(even) {
+      background: var(--slate-50);
+    }
+
+    tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      line-height: 1.35;
+    }
+
+    .b-live { background: var(--green-soft); color: var(--green); }
+    .b-teal { background: var(--teal-soft); color: var(--teal-dark); }
+    .b-orange { background: var(--orange-soft); color: #C2410C; }
+    .b-amber { background: var(--amber-soft); color: var(--amber); }
+    .b-red { background: var(--red-soft); color: var(--red); }
+    .b-slate { background: var(--slate-100); color: var(--slate-600); border: 1px solid var(--slate-200); }
+    .b-navy { background: var(--navy); color: var(--white); }
+
+    .method {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: inline-block;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .m-get { background: #DBEAFE; color: #1D4ED8; }
+    .m-post { background: #DCFCE7; color: #047857; }
+    .m-put { background: #FEF3C7; color: #B45309; }
+    .m-patch { background: #F3E8FF; color: #7E22CE; }
+    .m-delete { background: #FEE2E2; color: #B91C1C; }
+
+    /* Flow Blocks */
+    .flow-card {
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: var(--white);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .flow-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .flow-title strong {
+      font-size: 13px;
+      color: var(--navy);
+    }
+
+    .flow-chain {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 6px;
+      padding: 6px 9px;
+      margin-bottom: 8px;
+      color: var(--teal-dark);
+      word-break: break-word;
+    }
+
+    .page-break {
+      break-before: page;
+      page-break-before: always;
+    }
+
+    .footer-note {
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px solid var(--slate-200);
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--slate-500);
+    }
+
+    @media print {
+      body {
+        background: var(--white);
+        font-size: 11.8px;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .document {
+        max-width: none;
+        margin: 0;
+        box-shadow: none;
+        border-radius: 0;
+      }
+      .page-inner {
+        padding: 18px 4px 10px;
+      }
+      .cover {
+        padding: 24px 24px 20px;
+        border-radius: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Action Bar (hidden automatically on PDF print) -->
+  <div class="toolbar no-print">
+    <div class="toolbar-brand">
+      <span>pehle<span style="color:#2DD4BF;">CURE</span></span>
+      <span class="dot"></span>
+      <span style="font-size:12px;font-weight:600;color:#94A3B8;">System Architecture Report</span>
+    </div>
+    <nav class="toolbar-nav" aria-label="Document sections">
+      <a href="#sec1">1. Overview</a>
+      <a href="#sec2">2. Stack &amp; Deploy</a>
+      <a href="#sec3">3. MongoDB</a>
+      <a href="#sec4">4. Storage</a>
+      <a href="#sec5">5. Workflows</a>
+      <a href="#sec6">6. REST API</a>
+      <a href="#sec7">7. Security &amp; PWA</a>
+      <a href="#sec8">8. Env &amp; Status</a>
+    </nav>
+    <button type="button" class="print-btn" onclick="window.print()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Save / Download as PDF
+    </button>
+  </div>
+
+  <div class="document">
+    <!-- COVER BANNER -->
+    <header class="cover">
+      <div class="cover-top">
+        <div class="brand-wordmark">pehle<span class="teal">CURE</span></div>
+        <span class="doc-tag">Code-Verified Technical Architecture</span>
+      </div>
+      <h1>System Architecture &amp; Real Working Model Report</h1>
+      <p class="subtitle">
+        Complete end-to-end engineering specification audited directly from the live pehleCURE codebase — covering Web Portal, Progressive Web App (PWA), Android TWA APK readiness, Render Single-Service Node/Express backend, MongoDB Atlas data schemas, Supabase S3 AES-256-GCM encrypted vault, Razorpay billing, Resend transactional email, and Gemini nutrition coaching.
+      </p>
+      <div class="meta-strip">
+        <div class="meta-item">
+          <div class="meta-label">Deployment Model</div>
+          <div class="meta-value">Render Single-Service</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Primary Database</div>
+          <div class="meta-value">MongoDB Atlas (11 Models)</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Encrypted Vault</div>
+          <div class="meta-value">Supabase S3 + AES-256-GCM</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Audit Basis</div>
+          <div class="meta-value">100% Live Source Verified</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-inner">
+
+      <!-- ================================================================ -->
+      <!-- SECTION 1: EXECUTIVE SYSTEM OVERVIEW & VISUAL ARCHITECTURE       -->
+      <!-- ================================================================ -->
+      <section id="sec1" class="section">
+        <div class="section-header">
+          <span class="sec-num">SECTION 01</span>
+          <h2>Executive System Overview &amp; Visual Architecture Diagram</h2>
+        </div>
+
+        <p>
+          <strong>pehleCURE</strong> is a family-centric preventive health tracking platform built for Indian households. A single <strong>Family Manager</strong> can onboard parents, elders (including <em>No-Login Elder Profiles</em> with no smartphone required), and other family members into one private workspace, track Blood Pressure, Blood Sugar, Weight, Asian BMI, and Pulse with optional clinical remarks, manage medication schedules, store encrypted lab reports and prescriptions with offline access, and export clean doctor-ready clinical summaries.
+        </p>
+
+        <div class="card-grid-3">
+          <div class="card card-teal">
+            <h4>Desktop &amp; Mobile Web Portal</h4>
+            <p style="margin-bottom:0;font-size:11.5px;">React 19 + TypeScript + Tailwind CSS v4 SPA using <code>HashRouter</code> (<code>/#/</code>), responsive collapsible desktop sidebar, pure-black OLED dark mode, Hindi/English toggle, and A / A+ / A++ elder font scaling.</p>
+          </div>
+          <div class="card">
+            <h4>Installable Mobile PWA</h4>
+            <p style="margin-bottom:0;font-size:11.5px;">Workbox service worker via <code>vite-plugin-pwa</code> (<code>autoUpdate</code>), 0ms <code>bootCache</code> hydration, 150 MB IndexedDB offline report vault, native back-button guard, zoom/overscroll locks, and zero-loop auto-updates.</p>
+          </div>
+          <div class="card card-orange">
+            <h4>Android TWA APK Ready</h4>
+            <p style="margin-bottom:0;font-size:11.5px;">Standalone portrait manifest (<code>public/manifest.json</code>) + service worker denylist on <code>/.well-known/*</code> so Android Digital Asset Links (<code>assetlinks.json</code>) resolve directly from the server without SW interception.</p>
+          </div>
+        </div>
+
+        <!-- INLINE SVG SYSTEM ARCHITECTURE DIAGRAM -->
+        <div class="diagram-box">
+          <div class="diagram-caption">
+            <span>Figure 1 — End-to-End pehleCURE Production System Architecture</span>
+            <span>Client · Express Single-Service · Cloud Data &amp; External APIs</span>
+          </div>
+          <svg viewBox="0 0 820 430" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="pehleCURE System Architecture Diagram">
+            <defs>
+              <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+              </marker>
+              <marker id="arrowNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0E1B2C"/>
+              </marker>
+              <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF6B2B"/>
+              </marker>
+            </defs>
+
+            <!-- LAYER 1: CLIENT LAYER -->
+            <rect x="12" y="10" width="796" height="114" rx="12" fill="#F8FAFC" stroke="#0D9488" stroke-width="1.6"/>
+            <rect x="12" y="10" width="215" height="22" rx="6" fill="#0D9488"/>
+            <text x="22" y="25" font-size="10.5" font-weight="800" fill="#FFFFFF" font-family="sans-serif">CLIENT LAYER (BROWSER / PWA / TWA)</text>
+
+            <!-- React App Box -->
+            <rect x="26" y="40" width="248" height="72" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+            <text x="38" y="57" font-size="11.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">React 19 + TS + Tailwind v4 SPA</text>
+            <text x="38" y="72" font-size="9.5" fill="#475569" font-family="sans-serif">HashRouter · Lazy Routes · Recharts</text>
+            <text x="38" y="85" font-size="9.5" fill="#475569" font-family="sans-serif">jsPDF + html-to-image · Fuse.js (132k Meds)</text>
+            <text x="38" y="98" font-size="9.5" fill="#0D9488" font-weight="700" font-family="sans-serif">Client Compressor (Canvas WebP / pdf-lib)</text>
+
+            <!-- Local Storage Box -->
+            <rect x="288" y="40" width="256" height="72" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+            <text x="300" y="57" font-size="11.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Client Persistence &amp; Offline Engine</text>
+            <text x="300" y="72" font-size="9.5" fill="#475569" font-family="sans-serif">IndexedDB: pehlecure_reports_vault_v1 (150MB LRU)</text>
+            <text x="300" y="85" font-size="9.5" fill="#475569" font-family="sans-serif">localStorage: JWT, bootCache v1, Prefs, Sidebar</text>
+            <text x="300" y="98" font-size="9.5" fill="#475569" font-family="sans-serif">Workbox SW Cache (Static Shell, NetworkOnly /api)</text>
+
+            <!-- Browser APIs Box -->
+            <rect x="558" y="40" width="236" height="72" rx="8" fill="#FFF3ED" stroke="#FF6B2B" stroke-width="1.2"/>
+            <text x="570" y="57" font-size="11.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Native Browser &amp; Device APIs</text>
+            <text x="570" y="72" font-size="9.5" fill="#475569" font-family="sans-serif">Web Speech API (Voice BP/Sugar/Weight Entry)</text>
+            <text x="570" y="85" font-size="9.5" fill="#475569" font-family="sans-serif">Razorpay Checkout JS (UPI / Cards Modal)</text>
+            <text x="570" y="98" font-size="9.5" fill="#C2410C" font-weight="700" font-family="sans-serif">Native Back Guard · Zoom &amp; Overscroll Locks</text>
+
+            <!-- Arrows Layer 1 -> Layer 2 -->
+            <line x1="150" y1="124" x2="150" y2="152" stroke="#0D9488" stroke-width="2" marker-end="url(#arrowTeal)"/>
+            <text x="157" y="142" font-size="9" font-weight="700" fill="#0F766E" font-family="sans-serif">HTTPS JSON + Bearer JWT + Multipart</text>
+            <line x1="416" y1="152" x2="416" y2="124" stroke="#0E1B2C" stroke-width="1.8" marker-end="url(#arrowNavy)"/>
+            <text x="423" y="142" font-size="9" font-weight="700" fill="#0E1B2C" font-family="sans-serif">Static dist/ + SW + Decrypted Blobs</text>
+
+            <!-- LAYER 2: APPLICATION SERVER LAYER -->
+            <rect x="12" y="156" width="796" height="114" rx="12" fill="#0E1B2C" stroke="#0E1B2C" stroke-width="1.5"/>
+            <rect x="12" y="156" width="338" height="22" rx="6" fill="#FF6B2B"/>
+            <text x="22" y="171" font-size="10.5" font-weight="800" fill="#FFFFFF" font-family="sans-serif">APPLICATION SERVER LAYER — RENDER SINGLE-SERVICE (server/server.js)</text>
+
+            <!-- Security Middleware -->
+            <rect x="26" y="186" width="182" height="72" rx="8" fill="#172A42" stroke="#334155" stroke-width="1.1"/>
+            <text x="36" y="203" font-size="11" font-weight="800" fill="#FFFFFF" font-family="sans-serif">Security &amp; Guards</text>
+            <text x="36" y="218" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">Helmet · CORS · RateLimit (300/15m)</text>
+            <text x="36" y="231" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">JWT protect · managerOnly</text>
+            <text x="36" y="244" font-size="9.2" fill="#2DD4BF" font-weight="700" font-family="sans-serif">checkMemberAccess RBAC</text>
+
+            <!-- REST Controllers -->
+            <rect x="218" y="186" width="212" height="72" rx="8" fill="#172A42" stroke="#334155" stroke-width="1.1"/>
+            <text x="228" y="203" font-size="11" font-weight="800" fill="#FFFFFF" font-family="sans-serif">REST API Controllers (/api/*)</text>
+            <text x="228" y="218" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">Auth · Family · Readings · Meds</text>
+            <text x="228" y="231" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">Appointments · Consult · Payments</text>
+            <text x="228" y="244" font-size="9.2" fill="#FDBA74" font-weight="700" font-family="sans-serif">healthRules.js · plans.js Paywall</text>
+
+            <!-- Crypto Vault Engine -->
+            <rect x="440" y="186" width="186" height="72" rx="8" fill="#172A42" stroke="#0D9488" stroke-width="1.2"/>
+            <text x="450" y="203" font-size="11" font-weight="800" fill="#2DD4BF" font-family="sans-serif">Encrypted Vault Engine</text>
+            <text x="450" y="218" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">Multer RAM (10MB) · Magic Bytes</text>
+            <text x="450" y="231" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">Brotli (Q6) + AES-256-GCM</text>
+            <text x="450" y="244" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">r2Storage.js · 50MB Family Quota</text>
+
+            <!-- Static + SPA Host -->
+            <rect x="636" y="186" width="158" height="72" rx="8" fill="#172A42" stroke="#334155" stroke-width="1.1"/>
+            <text x="646" y="203" font-size="11" font-weight="800" fill="#FFFFFF" font-family="sans-serif">Static &amp; PWA Host</text>
+            <text x="646" y="218" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">Serves dist/ + SPA fallback</text>
+            <text x="646" y="231" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">no-store on sw.js/manifest</text>
+            <text x="646" y="244" font-size="9.2" fill="#CBD5E1" font-family="sans-serif">1yr immutable on /assets/*</text>
+
+            <!-- Arrows Layer 2 -> Layer 3 -->
+            <line x1="92" y1="270" x2="92" y2="306" stroke="#0E1B2C" stroke-width="1.8" marker-end="url(#arrowNavy)"/>
+            <line x1="250" y1="270" x2="250" y2="306" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arrowTeal)"/>
+            <line x1="410" y1="270" x2="410" y2="306" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arrowTeal)"/>
+            <line x1="570" y1="270" x2="570" y2="306" stroke="#FF6B2B" stroke-width="1.8" marker-end="url(#arrowOrange)"/>
+            <line x1="726" y1="270" x2="726" y2="306" stroke="#0E1B2C" stroke-width="1.8" marker-end="url(#arrowNavy)"/>
+
+            <!-- LAYER 3: DATA & EXTERNAL SERVICES LAYER -->
+            <rect x="12" y="310" width="796" height="108" rx="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4"/>
+            <rect x="12" y="310" width="250" height="22" rx="6" fill="#334155"/>
+            <text x="22" y="325" font-size="10.5" font-weight="800" fill="#FFFFFF" font-family="sans-serif">DATA &amp; EXTERNAL SERVICES LAYER</text>
+
+            <!-- MongoDB -->
+            <rect x="24" y="340" width="144" height="68" rx="8" fill="#DCFCE7" stroke="#047857" stroke-width="1.2"/>
+            <text x="34" y="357" font-size="11" font-weight="800" fill="#065F46" font-family="sans-serif">MongoDB Atlas</text>
+            <text x="34" y="371" font-size="9" fill="#047857" font-family="sans-serif">Mongoose v7 ODM</text>
+            <text x="34" y="384" font-size="9" fill="#047857" font-family="sans-serif">11 Collections (Family,</text>
+            <text x="34" y="396" font-size="9" fill="#047857" font-family="sans-serif">User, Member, Readings…)</text>
+
+            <!-- Supabase S3 -->
+            <rect x="178" y="340" width="150" height="68" rx="8" fill="#E6F7F5" stroke="#0D9488" stroke-width="1.2"/>
+            <text x="188" y="357" font-size="11" font-weight="800" fill="#0F766E" font-family="sans-serif">Supabase Storage S3</text>
+            <text x="188" y="371" font-size="9" fill="#0F766E" font-family="sans-serif">@aws-sdk/client-s3 (PathStyle)</text>
+            <text x="188" y="384" font-size="9" fill="#0F766E" font-family="sans-serif">Encrypted manifest.json</text>
+            <text x="188" y="396" font-size="9" fill="#0F766E" font-family="sans-serif">&amp; *.enc blobs (Future: R2)</text>
+
+            <!-- Google Gemini -->
+            <rect x="338" y="340" width="146" height="68" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.2"/>
+            <text x="348" y="357" font-size="11" font-weight="800" fill="#1E40AF" font-family="sans-serif">Google Gemini API</text>
+            <text x="348" y="371" font-size="9" fill="#1D4ED8" font-family="sans-serif">POST /api/ai/food-insight</text>
+            <text x="348" y="384" font-size="9" fill="#1D4ED8" font-family="sans-serif">gemini-4-hydrogen (No PII)</text>
+            <text x="348" y="396" font-size="9" fill="#1D4ED8" font-family="sans-serif">10m Cache + Local Fallback</text>
+
+            <!-- Razorpay -->
+            <rect x="494" y="340" width="146" height="68" rx="8" fill="#FFF3ED" stroke="#FF6B2B" stroke-width="1.2"/>
+            <text x="504" y="357" font-size="11" font-weight="800" fill="#C2410C" font-family="sans-serif">Razorpay Payments</text>
+            <text x="504" y="371" font-size="9" fill="#9A3412" font-family="sans-serif">Orders API + Checkout</text>
+            <text x="504" y="384" font-size="9" fill="#9A3412" font-family="sans-serif">HMAC-SHA256 Verify</text>
+            <text x="504" y="396" font-size="9" fill="#9A3412" font-family="sans-serif">Raw-Body Webhook Sync</text>
+
+            <!-- Resend + Federated Doctor -->
+            <rect x="650" y="340" width="146" height="68" rx="8" fill="#F1F5F9" stroke="#475569" stroke-width="1.2"/>
+            <text x="660" y="357" font-size="11" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Resend &amp; Doctor App</text>
+            <text x="660" y="371" font-size="9" fill="#475569" font-family="sans-serif">Resend HTTP: 6-digit OTP</text>
+            <text x="660" y="384" font-size="9" fill="#475569" font-family="sans-serif">Security Alert Emails</text>
+            <text x="660" y="396" font-size="9" fill="#475569" font-family="sans-serif">Optional Federated Consult</text>
+          </svg>
+        </div>
+
+        <div class="callout callout-navy">
+          <strong>Local Preview vs. Production Server Architecture:</strong> The repository contains two server entrypoints:
+          <strong>(1) Production Server</strong> at <code>server/server.js</code> (CommonJS, Mongoose + MongoDB Atlas + Supabase S3 + Razorpay + Resend — deployed on Render), and
+          <strong>(2) Local Dev/Preview Server</strong> at root <code>server.ts</code> (TypeScript + Vite middleware with in-memory demo store for instant AI Studio sandbox testing). All production architecture, schemas, and routes documented below reflect the real production server in <code>server/</code>.
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 2: TECH STACK, DIRECTORY TREE & RENDER DEPLOYMENT        -->
+      <!-- ================================================================ -->
+      <section id="sec2" class="section page-break">
+        <div class="section-header">
+          <span class="sec-num">SECTION 02</span>
+          <h2>Technology Stack, Folder Structure &amp; Single-Service Deployment</h2>
+        </div>
+
+        <h3>2.1 Exact Verified Dependency Stack (from <code>package.json</code> &amp; <code>server/package.json</code>)</h3>
+        <div class="card-grid">
+          <div>
+            <table>
+              <thead>
+                <tr><th>Frontend Package</th><th>Version</th><th>Exact Role</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>react</code> / <code>react-dom</code></td><td><code>^19.0.1</code></td><td>Core SPA UI framework</td></tr>
+                <tr><td><code>typescript</code></td><td><code>^7.0.2</code></td><td>Strict static type checking</td></tr>
+                <tr><td><code>vite</code></td><td><code>^8.3.0</code></td><td>Bundler + build-time <code>__APP_VERSION__</code></td></tr>
+                <tr><td><code>@vitejs/plugin-react</code></td><td><code>^6.1.1</code></td><td>React JSX compilation</td></tr>
+                <tr><td><code>tailwindcss</code> + <code>@tailwindcss/vite</code></td><td><code>^4.3.3</code></td><td>Tailwind v4 design tokens &amp; OLED dark mode</td></tr>
+                <tr><td><code>vite-plugin-pwa</code></td><td><code>^2.0.0</code></td><td>Workbox SW generation (<code>autoUpdate</code>)</td></tr>
+                <tr><td><code>react-router-dom</code></td><td><code>^7.18.4</code></td><td>Client routing (<code>HashRouter</code>)</td></tr>
+                <tr><td><code>recharts</code></td><td><code>^3.10.1</code></td><td>BP / Sugar / Weight trend charts</td></tr>
+                <tr><td><code>lucide-react</code></td><td><code>^0.546.0</code></td><td>Medical &amp; navigation iconography</td></tr>
+                <tr><td><code>motion</code></td><td><code>^12.23.24</code></td><td>Smooth UI transitions</td></tr>
+                <tr><td><code>fuse.js</code></td><td><code>^7.5.0</code></td><td>Offline fuzzy search on 132k medicines</td></tr>
+                <tr><td><code>jspdf</code></td><td><code>^4.2.1</code></td><td>A4 Clinical Vitals PDF generation</td></tr>
+                <tr><td><code>html-to-image</code></td><td><code>^1.11.13</code></td><td>4:5 PNG report card &amp; PDF raster capture</td></tr>
+                <tr><td><code>pdf-lib</code></td><td><code>^1.17.1</code></td><td>Lazy client-side PDF object-stream compression</td></tr>
+                <tr><td><code>@google/genai</code></td><td><code>^2.4.0</code></td><td>Gemini SDK (dynamically imported on server)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <table>
+              <thead>
+                <tr><th>Backend Package (<code>server/</code>)</th><th>Version</th><th>Exact Role</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>express</code></td><td><code>^4.18.2</code></td><td>REST API + static <code>dist/</code> host</td></tr>
+                <tr><td><code>mongoose</code></td><td><code>^7.0.0</code></td><td>MongoDB Atlas ODM &amp; schemas</td></tr>
+                <tr><td><code>@aws-sdk/client-s3</code></td><td><code>^3.700.0</code></td><td>Supabase Storage S3 client (<code>forcePathStyle</code>)</td></tr>
+                <tr><td><code>multer</code></td><td><code>^2.0.0</code></td><td>In-memory multipart uploads (10 MB cap)</td></tr>
+                <tr><td><code>razorpay</code></td><td><code>^2.9.8</code></td><td>Order creation &amp; INR subscription billing</td></tr>
+                <tr><td><code>jsonwebtoken</code></td><td><code>^9.0.0</code></td><td>Stateless 30-day JWT signing &amp; verification</td></tr>
+                <tr><td><code>bcryptjs</code></td><td><code>^2.4.3</code></td><td>Salted password hashing (cost factor 10)</td></tr>
+                <tr><td><code>helmet</code></td><td><code>^7.0.0</code></td><td>HTTP security response headers</td></tr>
+                <tr><td><code>cors</code></td><td><code>^2.8.5</code></td><td>Origin allowlist (<code>CLIENT_URL</code> + localhost)</td></tr>
+                <tr><td><code>express-rate-limit</code></td><td><code>^6.7.0</code></td><td>API (300/15m), OTP (5/15m), Uploads (20/15m)</td></tr>
+                <tr><td><code>express-validator</code></td><td><code>^7.2.0</code></td><td>Declarative input sanitization &amp; checks</td></tr>
+                <tr><td><code>dotenv</code></td><td><code>^16.0.0</code></td><td>Environment variable loading</td></tr>
+                <tr><td>Node built-ins (<code>crypto</code>, <code>zlib</code>)</td><td>Runtime</td><td>AES-256-GCM, HMAC-SHA256, Brotli Q6</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3>2.2 Annotated Repository Structure</h3>
+        <pre>pehleCURE/
+├── index.html                        # PWA meta tags, viewport lock, manifest.json?v=3 link
+├── vite.config.ts                    # Vite 8 + Tailwind v4 + VitePWA (autoUpdate, NetworkOnly /api &amp; /.well-known)
+├── package.json                      # Frontend dependencies &amp; build scripts (`npm run build` -&gt; dist/)
+├── public/
+│   ├── manifest.json                 # Standalone portrait PWA manifest (icons ?v=3, theme #0D9488)
+│   ├── brand/ &amp; icons/ &amp; images/     # Brand marks, Android/iOS/Windows icons, pehleAI guru &amp; icon PNGs
+├── docs/                             # Read-only architecture documentation (this report)
+├── server/                           # Production Node.js + Express Backend (Render Single-Service)
+│   ├── server.js                     # Express entrypoint: security, /api/* routes, dist/ static cache headers, SPA *
+│   ├── package.json                  # Production backend dependencies (`node server.js`)
+│   ├── config/
+│   │   ├── db.js                     # MongoDB Atlas connection (`bufferCommands: false`)
+│   │   ├── plans.js                  # Server-controlled pricing: 5 free readings, ₹111/6mo offer vs ₹599/mo
+│   │   └── r2Storage.js              # Active Supabase S3 + Brotli + AES-256-GCM engine (R2 hooks preserved)
+│   ├── middleware/                   # auth.js (protect, managerOnly) + errorHandler.js
+│   ├── models/                       # 11 Mongoose models (Family, User, Member, Reading, Medicine, Appointment,
+│   │                                 #   Alert, Payment, Doctor, Consultation, ConsultWaitlist)
+│   ├── routes/                       # 9 Express routers (auth, family, reading, medicine, appointment,
+│   │                                 #   consult, ai, payment, report)
+│   ├── controllers/                  # 9 route controllers matching the routers
+│   ├── services/consultProvider.js   # 4-tier federated doctor resolver + HMAC webhook verifier
+│   └── utils/                        # access.js (checkMemberAccess), healthRules.js, emailService.js (Resend)
+└── src/                              # React 19 + TypeScript Frontend SPA
+    ├── main.tsx &amp; App.tsx            # Bootstraps PWA updater, HashRouter, lazy routes, native guards
+    ├── api/ &amp; services/              # client.ts, apiClient.ts, reportsApi.ts, payments.ts, medicineService.ts
+    ├── context/                      # AuthContext.tsx (0ms bootCache SWR), PreferencesContext.tsx
+    ├── pages/                        # 18 screens (Home, History, Reports, MedicinesSavings, FoodGuide,
+    │                                 #   ManageFamily, MemberProfile, DoctorConsult, Insights, PehleAI, Settings…)
+    ├── components/                   # DesktopSidebar, BottomTabs, AddSheet, ShareDoctorReport, ReportViewerModal…
+    ├── data/                         # Static offline datasets: indianMedicines.ts, medicineDatabase.ts, foodData.ts
+    ├── hooks/                        # useNativeBackGuard.ts, usePWAInstall.ts
+    └── utils/                        # bootCache.ts, reportsOfflineDb.ts, fileCompressor.ts, pwaUpdater.ts,
+                                      #   pwaNativeGuards.ts, healthRules.ts, speechParser.ts, shareReportCard.ts</pre>
+
+        <h3>2.3 Render Single-Service Deployment &amp; Automatic PWA Update Pipeline</h3>
+        <div class="card-grid">
+          <div class="card">
+            <h4>Render Single-Service Lifecycle</h4>
+            <ol style="font-size:11.5px;margin-bottom:0;">
+              <li><strong>Build Step:</strong> Runs <code>npm run build</code> (Vite compiles React/Tailwind into root <code>/dist</code> and injects build-time <code>__APP_VERSION__</code> formatted <code>YYYYMMDDHHmm</code>; Workbox emits <code>sw.js</code> &amp; <code>workbox-*.js</code>).</li>
+              <li><strong>Start Step:</strong> Runs <code>node server/server.js</code> on <code>process.env.PORT || 5000</code>.</li>
+              <li><strong>Request Routing Order:</strong>
+                <ul>
+                  <li><code>POST /api/payments/webhook</code> mounted with <code>express.raw()</code> <em>before</em> <code>express.json()</code>.</li>
+                  <li>All 9 REST routers mounted under <code>/api/*</code>; unknown <code>/api/*</code> paths return HTTP 404 JSON (never HTML).</li>
+                  <li><code>express.static(distPath)</code> serves compiled frontend assets, icons, <code>manifest.json</code>, and <code>/.well-known/*</code> (if placed in <code>public/.well-known/</code>).</li>
+                  <li>Wildcard <code>app.get('*')</code> serves <code>dist/index.html</code> with strict <code>no-store</code> headers for SPA fallback.</li>
+                </ul>
+              </li>
+            </ol>
+          </div>
+          <div class="card card-teal">
+            <h4>Bulletproof Zero-Loop PWA Auto-Updates</h4>
+            <ul style="font-size:11.5px;margin-bottom:0;">
+              <li><strong>Express Cache Headers (<code>server/server.js</code>):</strong>
+                <ul>
+                  <li><code>/sw.js</code>, <code>/registerSW.js</code>, <code>/workbox-*.js</code>, <code>/manifest.json</code>, <code>/index.html</code> → <code>Cache-Control: no-cache, no-store, must-revalidate</code>.</li>
+                  <li><code>/assets/*</code> (Vite content-hashed bundles) → <code>public, max-age=31536000, immutable</code>.</li>
+                  <li><code>/icons/*</code> → <code>public, max-age=3600, must-revalidate</code> (+ <code>?v=3</code> in manifest/HTML).</li>
+                </ul>
+              </li>
+              <li><strong>Workbox Config (<code>vite.config.ts</code>):</strong> <code>registerType: 'autoUpdate'</code>, <code>skipWaiting: true</code>, <code>clientsClaim: true</code>, <code>cleanupOutdatedCaches: true</code>. Both <code>/api/</code> and <code>/.well-known/</code> are strictly <code>NetworkOnly</code> and listed in <code>navigateFallbackDenylist</code>.</li>
+              <li><strong>Client Updater (<code>src/utils/pwaUpdater.ts</code>):</strong> Polls on startup, on foreground resume (<code>visibilitychange</code>/<code>focus</code>, 60s throttle), and every 30 min. On <code>controllerchange</code>, performs one reload guarded by an in-memory flag + 10s <code>sessionStorage</code> cooldown (<code>pehlecure_last_sw_reload</code>). Settings includes a manual <em>Check for Update</em> control that clears static Cache Storage while preserving JWT auth and IndexedDB offline reports.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 3: DATABASES & COMPLETE MONGODB DATA MODEL               -->
+      <!-- ================================================================ -->
+      <section id="sec3" class="section page-break">
+        <div class="section-header">
+          <span class="sec-num">SECTION 03</span>
+          <h2>Databases &amp; Complete MongoDB Data Model</h2>
+        </div>
+
+        <p>
+          <strong>Database Engine:</strong> <strong>MongoDB Atlas</strong> accessed via <strong>Mongoose v7</strong> in <code>server/config/db.js</code>. At server boot, <code>connectDB()</code> reads <code>process.env.MONGO_URI</code>, sets <code>mongoose.set('bufferCommands', false)</code> (preventing silent 10-second hangs if the database is unreachable), and connects cleanly. Every schema configures a <code>toJSON</code> transform that exposes <code>id</code> from <code>_id</code>, strips <code>_id</code> and <code>__v</code>, and on <code>User</code> additionally strips <code>passwordHash</code> and all <code>resetOtp*</code> security fields.
+        </p>
+
+        <!-- INLINE SVG ENTITY RELATIONSHIP DIAGRAM -->
+        <div class="diagram-box">
+          <div class="diagram-caption">
+            <span>Figure 2 — MongoDB Atlas Entity-Relationship Graph (All 11 Mongoose Collections)</span>
+            <span>Tenant Boundary: familyId (ObjectId)</span>
+          </div>
+          <svg viewBox="0 0 820 265" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MongoDB Entity Relationship Diagram">
+            <defs>
+              <marker id="erArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+              </marker>
+            </defs>
+
+            <!-- FAMILY ROOT -->
+            <rect x="16" y="92" width="142" height="82" rx="9" fill="#0E1B2C" stroke="#0D9488" stroke-width="2"/>
+            <text x="28" y="112" font-size="11.5" font-weight="800" fill="#2DD4BF" font-family="sans-serif">Family (Root Tenant)</text>
+            <text x="28" y="128" font-size="9" fill="#E2E8F0" font-family="monospace">_id, name</text>
+            <text x="28" y="141" font-size="9" fill="#E2E8F0" font-family="monospace">inviteCode (unique)</text>
+            <text x="28" y="154" font-size="9" fill="#FDBA74" font-family="monospace">premiumUntil: Date</text>
+            <text x="28" y="167" font-size="9" fill="#94A3B8" font-family="monospace">managerId -&gt; User</text>
+
+            <!-- USER -->
+            <rect x="208" y="14" width="150" height="72" rx="8" fill="#E6F7F5" stroke="#0D9488" stroke-width="1.3"/>
+            <text x="218" y="31" font-size="11" font-weight="800" fill="#0F766E" font-family="sans-serif">User (Auth Login)</text>
+            <text x="218" y="45" font-size="8.8" fill="#334155" font-family="monospace">familyId, memberId</text>
+            <text x="218" y="57" font-size="8.8" fill="#334155" font-family="monospace">email(uniq), role</text>
+            <text x="218" y="69" font-size="8.8" fill="#334155" font-family="monospace">passwordHash, prefs</text>
+            <text x="218" y="81" font-size="8.8" fill="#334155" font-family="monospace">resetOtpHash (hidden)</text>
+
+            <!-- MEMBER -->
+            <rect x="208" y="102" width="150" height="72" rx="8" fill="#E6F7F5" stroke="#0D9488" stroke-width="1.3"/>
+            <text x="218" y="119" font-size="11" font-weight="800" fill="#0F766E" font-family="sans-serif">Member (Profile)</text>
+            <text x="218" y="133" font-size="8.8" fill="#334155" font-family="monospace">familyId, userId?</text>
+            <text x="218" y="145" font-size="8.8" fill="#334155" font-family="monospace">name, relation, dob?</text>
+            <text x="218" y="157" font-size="8.8" fill="#334155" font-family="monospace">heightCm?, gender?</text>
+            <text x="218" y="169" font-size="8.8" fill="#334155" font-family="monospace">hasLogin, conditions[]</text>
+
+            <!-- PAYMENT + WAITLIST -->
+            <rect x="208" y="190" width="150" height="62" rx="8" fill="#FFF3ED" stroke="#FF6B2B" stroke-width="1.2"/>
+            <text x="218" y="207" font-size="10.5" font-weight="800" fill="#C2410C" font-family="sans-serif">Payment &amp; Waitlist</text>
+            <text x="218" y="221" font-size="8.6" fill="#7C2D12" font-family="monospace">Payment: orderId(uniq)</text>
+            <text x="218" y="233" font-size="8.6" fill="#7C2D12" font-family="monospace">  familyId, userId, paid</text>
+            <text x="218" y="245" font-size="8.6" fill="#7C2D12" font-family="monospace">ConsultWaitlist: userId</text>
+
+            <!-- MEMBER-SCOPED RECORDS -->
+            <rect x="424" y="12" width="178" height="56" rx="8" fill="#FFFFFF" stroke="#0E1B2C" stroke-width="1.2"/>
+            <text x="434" y="28" font-size="10.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Reading (Vitals + Note)</text>
+            <text x="434" y="42" font-size="8.6" fill="#475569" font-family="monospace">memberId(idx), familyId</text>
+            <text x="434" y="54" font-size="8.6" fill="#475569" font-family="monospace">type, bp/sugar/wt, note, addedBy</text>
+
+            <rect x="424" y="76" width="178" height="52" rx="8" fill="#FFFFFF" stroke="#0E1B2C" stroke-width="1.2"/>
+            <text x="434" y="92" font-size="10.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Medicine (Schedule)</text>
+            <text x="434" y="106" font-size="8.6" fill="#475569" font-family="monospace">memberId, familyId, name, dose</text>
+            <text x="434" y="118" font-size="8.6" fill="#475569" font-family="monospace">times[], salts[], takenToday</text>
+
+            <rect x="424" y="136" width="178" height="52" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.1"/>
+            <text x="434" y="152" font-size="10.5" font-weight="800" fill="#991B1B" font-family="sans-serif">Alert (Red/Amber)</text>
+            <text x="434" y="166" font-size="8.6" fill="#7F1D1D" font-family="monospace">familyId, memberId, type</text>
+            <text x="434" y="178" font-size="8.6" fill="#7F1D1D" font-family="monospace">status(red|amber), valueText</text>
+
+            <rect x="424" y="196" width="178" height="56" rx="8" fill="#FFFFFF" stroke="#0E1B2C" stroke-width="1.2"/>
+            <text x="434" y="212" font-size="10.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Appointment</text>
+            <text x="434" y="226" font-size="8.6" fill="#475569" font-family="monospace">familyId, memberId, doctorId?</text>
+            <text x="434" y="238" font-size="8.6" fill="#475569" font-family="monospace">date, time, meetingRoomCode</text>
+
+            <!-- TELEHEALTH FEDERATION -->
+            <rect x="646" y="42" width="160" height="82" rx="8" fill="#F1F5F9" stroke="#475569" stroke-width="1.2"/>
+            <text x="656" y="59" font-size="10.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Consultation</text>
+            <text x="656" y="73" font-size="8.5" fill="#475569" font-family="monospace">consultationCode (uniq)</text>
+            <text x="656" y="85" font-size="8.5" fill="#475569" font-family="monospace">familyId, memberId</text>
+            <text x="656" y="97" font-size="8.5" fill="#475569" font-family="monospace">clinicalSnapshot{}</text>
+            <text x="656" y="109" font-size="8.5" fill="#475569" font-family="monospace">prescriptionPayload{}</text>
+
+            <rect x="646" y="148" width="160" height="72" rx="8" fill="#F1F5F9" stroke="#475569" stroke-width="1.2"/>
+            <text x="656" y="165" font-size="10.5" font-weight="800" fill="#0E1B2C" font-family="sans-serif">Doctor (Directory)</text>
+            <text x="656" y="179" font-size="8.5" fill="#475569" font-family="monospace">externalDoctorId(uniq)</text>
+            <text x="656" y="191" font-size="8.5" fill="#475569" font-family="monospace">specialty, feeInr</text>
+            <text x="656" y="203" font-size="8.5" fill="#475569" font-family="monospace">availableSlots[], active</text>
+
+            <!-- Edges -->
+            <path d="M 158 116 L 206 50" stroke="#64748B" stroke-width="1.4" fill="none" marker-end="url(#erArrow)"/>
+            <path d="M 158 134 L 206 134" stroke="#64748B" stroke-width="1.4" fill="none" marker-end="url(#erArrow)"/>
+            <path d="M 158 152 L 206 216" stroke="#64748B" stroke-width="1.4" fill="none" marker-end="url(#erArrow)"/>
+            <path d="M 283 86 L 283 100" stroke="#0D9488" stroke-width="1.3" stroke-dasharray="3 2" fill="none"/>
+
+            <path d="M 358 122 L 422 40" stroke="#64748B" stroke-width="1.3" fill="none" marker-end="url(#erArrow)"/>
+            <path d="M 358 130 L 422 102" stroke="#64748B" stroke-width="1.3" fill="none" marker-end="url(#erArrow)"/>
+            <path d="M 358 142 L 422 162" stroke="#64748B" stroke-width="1.3" fill="none" marker-end="url(#erArrow)"/>
+            <path d="M 358 154 L 422 222" stroke="#64748B" stroke-width="1.3" fill="none" marker-end="url(#erArrow)"/>
+
+            <path d="M 602 212 L 644 96" stroke="#64748B" stroke-width="1.2" fill="none" marker-end="url(#erArrow)"/>
+            <path d="M 726 148 L 726 126" stroke="#64748B" stroke-width="1.2" fill="none" marker-end="url(#erArrow)"/>
+          </svg>
+        </div>
+
+        <h3>3.1 Complete Mongoose Model Catalog (<code>server/models/*.js</code>)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:14%;">Model / Collection</th>
+              <th style="width:52%;">Exact Fields, Types, Defaults &amp; Enums</th>
+              <th style="width:17%;">References (<code>ref</code>)</th>
+              <th style="width:17%;">Indexes &amp; Scoping</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Family</strong><br/><code>families</code></td>
+              <td><code>name</code> (String, req, trim), <code>inviteCode</code> (String, req, unique), <code>managerId</code> (ObjectId), <code>premiumUntil</code> (Date, default <code>null</code>), <code>timestamps</code>.</td>
+              <td><code>managerId</code> → <code>User</code></td>
+              <td>Unique index on <code>inviteCode</code>. Root tenant key for every other record.</td>
+            </tr>
+            <tr>
+              <td><strong>User</strong><br/><code>users</code></td>
+              <td><code>name</code> (String, req), <code>email</code> (String, req, unique, lowercase), <code>passwordHash</code> (String), <code>googleId</code> (String, sparse), <code>role</code> (enum <code>manager|member</code>, def <code>member</code>), <code>familyId</code> (req), <code>memberId</code>, <code>avatarUrl</code>, <code>onboardingCompleted</code> (Bool, def <code>false</code>), <code>preferences</code> (<code>weightUnit</code> kg|lbs, <code>sugarUnit</code> mg/dL|mmol/L, <code>defaultVitalTab</code> bp|sugar|weight, <code>voiceInputEnabled</code>, <code>reducedMotion</code>, <code>redZoneAlertsEnabled</code>, <code>confirmUnusualReadings</code>, <code>reminderMorning</code> '08:30', <code>reminderEvening</code> '20:30'), hidden OTP fields (<code>select: false</code>): <code>resetOtpHash</code>, <code>resetOtpExpires</code>, <code>resetOtpAttempts</code> (def 0), <code>resetOtpLastSentAt</code>.</td>
+              <td><code>familyId</code> → <code>Family</code><br/><code>memberId</code> → <code>Member</code></td>
+              <td>Unique index on <code>email</code>; sparse on <code>googleId</code>. Auth credentials &amp; OTP hashes stripped from JSON.</td>
+            </tr>
+            <tr>
+              <td><strong>Member</strong><br/><code>members</code></td>
+              <td><code>familyId</code> (req), <code>userId</code> (optional — omitted for No-Login Elders), <code>name</code> (String, req, trim), <code>relation</code> (String, def <code>''</code>), <code>gender</code> (enum <code>male|female|other</code>, <em>no default</em>), <code>dob</code> (Date, <em>no default</em>), <code>heightCm</code> (Number, <em>no default</em>), <code>conditions</code> (<code>[String]</code>), <code>goals</code> (<code>[String]</code>), <code>emergencyContact</code> (<code>{name, phone, relation}</code>), <code>hasLogin</code> (Bool, def <code>false</code>), <code>notes</code> (String, def <code>''</code>), <code>avatarUrl</code> (String).</td>
+              <td><code>familyId</code> → <code>Family</code><br/><code>userId</code> → <code>User</code></td>
+              <td>Scoped by <code>familyId</code>. Zero pre-filled health defaults for real accounts.</td>
+            </tr>
+            <tr>
+              <td><strong>Reading</strong><br/><code>readings</code></td>
+              <td><code>memberId</code> (req, indexed), <code>familyId</code> (req), <code>type</code> (enum <code>bp|sugar|weight|pulse</code>, req), <code>systolic</code> (Num), <code>diastolic</code> (Num), <code>pulse</code> (Num), <code>sugar</code> (Num), <code>sugarContext</code> (enum <code>fasting|after_meal|random</code>), <code>weightKg</code> (Num), <code>status</code> (enum <code>green|amber|yellow|red</code>), <code>statusText</code> (String), <code>note</code> (String, def <code>''</code>, max 150 chars — stores optional user remarks), <code>takenAt</code> (Date, def <code>Date.now</code>), <code>addedBy</code> (ObjectId).</td>
+              <td><code>memberId</code> → <code>Member</code><br/><code>familyId</code> → <code>Family</code><br/><code>addedBy</code> → <code>User</code></td>
+              <td>Explicit index on <code>memberId</code>. Free tier counts total documents per <code>familyId</code> (limit: 5).</td>
+            </tr>
+            <tr>
+              <td><strong>Medicine</strong><br/><code>medicines</code></td>
+              <td><code>familyId</code> (req), <code>memberId</code> (req), <code>name</code> (req), <code>dose</code> (def <code>'1 tablet'</code>), <code>times</code> (<code>[String]</code>), <code>days</code> (<code>[String]</code>), <code>instructions</code>, <code>condition</code>, <code>use</code>, <code>usageTiming</code>, <code>precautions</code> (<code>[String]</code>), <code>genericName</code>, <code>dosageForm</code>, <code>strength</code>, <code>manufacturer</code>, <code>composition.salts</code> (<code>[{name, amount}]</code>), <code>prescriptionRequired</code> (Bool, def <code>true</code>), <code>prescribedBy</code>, <code>takenToday</code> (Bool, def <code>false</code>).</td>
+              <td><code>familyId</code> → <code>Family</code><br/><code>memberId</code> → <code>Member</code></td>
+              <td>Scoped by <code>familyId</code> + optional <code>memberId</code> filter. Never pre-seeded for real users.</td>
+            </tr>
+            <tr>
+              <td><strong>Appointment</strong><br/><code>appointments</code></td>
+              <td><code>familyId</code> (req), <code>memberId</code> (req), <code>doctorId</code> (optional), <code>doctorName</code> (req), <code>doctor</code>, <code>specialty</code>, <code>clinic</code>, <code>place</code>, <code>date</code> (String, req), <code>time</code>, <code>at</code> (Date), <code>notes</code>, <code>note</code>, <code>reminder</code> (Bool, def <code>true</code>), <code>feeInr</code> (Num), <code>autoShareSummary</code> (Bool, def <code>true</code>), <code>askGenericSwitch</code> (Bool, def <code>false</code>), <code>status</code> (enum <code>scheduled|live|completed|cancelled</code>, def <code>scheduled</code>), <code>meetingRoomCode</code> (e.g. <code>PC-XXXXXX-XXXX</code>).</td>
+              <td><code>familyId</code> → <code>Family</code><br/><code>memberId</code> → <code>Member</code><br/><code>doctorId</code> → <code>Doctor</code></td>
+              <td>Scoped by <code>familyId</code> + role-enforced <code>memberId</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Alert</strong><br/><code>alerts</code></td>
+              <td><code>familyId</code> (req), <code>memberId</code> (req), <code>memberName</code> (req), <code>type</code> (enum <code>bp|sugar|weight|pulse</code>, req), <code>status</code> (enum <code>red|amber</code>, req), <code>valueText</code> (req), <code>message</code> (req), <code>createdAt</code> (Date, def <code>Date.now</code>).</td>
+              <td><code>familyId</code> → <code>Family</code><br/><code>memberId</code> → <code>Member</code></td>
+              <td>Auto-generated by <code>readingController.addReading</code> when a reading enters <code>red</code> or <code>amber</code> status.</td>
+            </tr>
+            <tr>
+              <td><strong>Payment</strong><br/><code>payments</code></td>
+              <td><code>familyId</code> (req), <code>userId</code> (req), <code>orderId</code> (String, req, unique), <code>paymentId</code> (String), <code>amount</code> (Num, in paise), <code>status</code> (enum <code>created|paid</code>, def <code>created</code>), <code>paidAt</code> (Date).</td>
+              <td><code>familyId</code> → <code>Family</code><br/><code>userId</code> → <code>User</code></td>
+              <td>Unique index on <code>orderId</code> ensures idempotent activation between client verify &amp; webhook.</td>
+            </tr>
+            <tr>
+              <td><strong>Doctor</strong><br/><code>doctors</code></td>
+              <td><code>externalDoctorId</code> (unique, sparse), <code>sourceSystem</code> (enum <code>local|doctor_app|partner_network</code>), <code>name</code> (req), <code>specialty</code> (enum <code>General Physician|Diabetologist|Cardiologist|Elder Care</code>), <code>qualification</code> (req), <code>nmcRegistrationNo</code>, <code>hospitalAffiliation</code>, <code>bio</code>, <code>gender</code>, <code>experienceYears</code> (req), <code>languages</code> (def <code>['English','Hindi']</code>), <code>rating</code> (def 4.8), <code>consultCount</code>, <code>feeInr</code> (req), <code>isOnlineNow</code>, <code>nextSlotLabel</code>, <code>availableSlots</code> (subdocs: <code>slotId, label, startsAt, isAvailable</code>), <code>avatarUrl</code>, <code>isVerified</code> (def <code>true</code>), <code>active</code> (def <code>true</code>).</td>
+              <td>Standalone directory</td>
+              <td>Compound index: <code>{active:1, isVerified:1, specialty:1, isOnlineNow:-1}</code>; unique sparse <code>externalDoctorId</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Consultation</strong><br/><code>consultations</code></td>
+              <td><code>consultationCode</code> (unique, idx), <code>familyId</code> (idx), <code>memberId</code> (idx), <code>bookedByUserId</code> (req), <code>doctorId</code> (idx), <code>externalDoctorId</code> (idx), <code>doctorSource</code> (enum <code>local|doctor_app|partner_network|test_sandbox</code>), <code>doctorSnapshot</code>, <code>slotId</code>, <code>slotLabel</code>, <code>date</code>, <code>time</code>, <code>scheduledAt</code>, <code>feeInr</code>, <code>paymentStatus</code> (<code>pending|paid|refunded|test_waived</code>), <code>status</code> (<code>requested|scheduled|live|completed|cancelled</code>, idx), <code>meetingRoomCode</code>, <code>autoShareSummary</code>, <code>askGenericSwitch</code>, <code>notes</code>, <code>clinicalSnapshot{}</code>, <code>prescriptionPayload{}</code>, <code>linkedAppointmentId</code>.</td>
+              <td><code>familyId</code> → <code>Family</code><br/><code>memberId</code> → <code>Member</code><br/><code>bookedByUserId</code> → <code>User</code><br/><code>linkedAppointmentId</code> → <code>Appointment</code></td>
+              <td>Indexes on <code>consultationCode</code>, <code>familyId</code>, <code>memberId</code>, <code>doctorId</code>, <code>externalDoctorId</code>, <code>status</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>ConsultWaitlist</strong><br/><code>consultwaitlists</code></td>
+              <td><code>userId</code> (req, unique), <code>familyId</code> (req), <code>email</code> (req, lowercase), <code>memberCount</code> (Num, def 1, min 1), <code>createdAt</code> (Date, def <code>Date.now</code>).</td>
+              <td><code>userId</code> → <code>User</code><br/><code>familyId</code> → <code>Family</code></td>
+              <td>Unique index on <code>userId</code> prevents duplicate waitlist signups.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>Multi-Member Ownership &amp; Remarks Isolation:</strong> Every clinical document carries both <code>familyId</code> (tenant boundary) and <code>memberId</code> (patient profile). Readings also record <code>addedBy</code> (the <code>User._id</code> who logged it, distinguishing manager-entered elder logs from self-logged entries) and store optional user remarks in <code>Reading.note</code> (trimmed &amp; capped at 150 characters; backend accepts either <code>note</code> or <code>remark</code> keys).
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 4: STORAGE ARCHITECTURE (CLOUD + CLIENT CACHES)          -->
+      <!-- ================================================================ -->
+      <section id="sec4" class="section page-break">
+        <div class="section-header">
+          <span class="sec-num">SECTION 04</span>
+          <h2>Storage Architecture (Cloud Vault + All Client-Side Caches)</h2>
+        </div>
+
+        <p>
+          pehleCURE uses a layered storage architecture engineered to keep MongoDB Atlas free of heavy binary files, encrypt sensitive medical documents at rest in private object storage, and deliver instant 0ms PWA startup and offline clinic viewing.
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width:19%;">Storage Layer</th>
+              <th style="width:23%;">Exact Engine / Key / Path</th>
+              <th style="width:36%;">What Is Stored &amp; Capacity Rules</th>
+              <th style="width:22%;">Source Files</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Cloud Encrypted Medical Vault</strong><br/><span class="badge b-teal">Active: Supabase S3</span></td>
+              <td>Private Supabase Storage bucket via <code>@aws-sdk/client-s3</code> (<code>forcePathStyle: true</code>)<br/><code>families/&lt;familyId&gt;/manifest.json</code><br/><code>families/&lt;familyId&gt;/files/&lt;id&gt;.enc</code></td>
+              <td><strong>Zero MongoDB footprint.</strong> Stores Brotli-compressed + AES-256-GCM encrypted medical reports (PDF/WebP/JPEG/PNG) and a per-family encrypted JSON manifest envelope (<code>{encrypted:1, encoding, data}</code>). Soft quota: <strong>50 MB/family</strong> (configurable via <code>REPORTS_FAMILY_QUOTA_MB</code>). Single-file upload cap: <strong>10 MB</strong> in RAM (zero plaintext temp files on disk).</td>
+              <td><code>server/config/r2Storage.js</code><br/><code>server/routes/reportRoutes.js</code><br/><code>server/controllers/reportController.js</code><br/><code>src/utils/fileCompressor.ts</code></td>
+            </tr>
+            <tr>
+              <td><strong>2. Client Offline Reports Vault</strong><br/><span class="badge b-live">IndexedDB</span></td>
+              <td>DB: <code>pehlecure_reports_vault_v1</code> (v1)<br/>Stores: <code>manifests</code> (key <code>scopeKey</code>) &amp; <code>files</code> (key <code>reportId</code>, indexes <code>scopeKey</code>, <code>lastAccessedAt</code>)</td>
+              <td>Caches role-scoped report metadata (<code>familyId:manager</code> vs <code>familyId:member:&lt;id&gt;</code>) and decrypted viewable binary <code>Blob</code>s for zero-internet hospital viewing inside <code>ReportViewerModal</code>. Hard <strong>150 MB LRU eviction cap</strong> removes least-recently-accessed files first.</td>
+              <td><code>src/utils/reportsOfflineDb.ts</code><br/><code>src/pages/Reports.tsx</code><br/><code>src/components/ReportViewerModal.tsx</code></td>
+            </tr>
+            <tr>
+              <td><strong>3. 0ms PWA Boot Cache</strong><br/><span class="badge b-live">localStorage</span></td>
+              <td>Key: <code>pehlecure_boot_cache_v1</code><br/>Version: <code>1</code> + <code>appVersion</code> stamp</td>
+              <td>Compact ~30–50 KB snapshot: <code>user</code>, <code>family</code>, <code>members</code>, <code>selectedMemberId</code>, last 10 vitals/member, up to 15 active meds/member, <code>unreadAlertsCount</code>. Validated against last 12 chars of active JWT (<code>tokenSig</code>) &amp; 7-day TTL. Strips base64 avatars (&gt;300 chars) and purges any demo IDs (<code>f1</code>, <code>m1–m4</code>, <code>med1–med6</code>) for real accounts.</td>
+              <td><code>src/utils/bootCache.ts</code><br/><code>src/context/AuthContext.tsx</code><br/><code>src/pages/Home.tsx</code></td>
+            </tr>
+            <tr>
+              <td><strong>4. Auth, UI &amp; Feature Keys</strong><br/><span class="badge b-slate">localStorage / sessionStorage</span></td>
+              <td>
+                <code>hn_jwt_token_v5</code> (JWT)<br/>
+                <code>pehlecure_desktop_sidebar_pinned</code><br/>
+                <code>fht_theme</code>, <code>fht_text_size</code>, <code>fht_language</code>, <code>fht_user_prefs_v2</code><br/>
+                <code>pehlecure_ai_waitlist_&lt;uid&gt;</code><br/>
+                <code>hn_checklist_v5</code>, <code>meditree_active_emergency_contact</code><br/>
+                <code>pehleCURE_dose_log_&lt;uid&gt;_&lt;date&gt;</code><br/>
+                <code>pehleCURE_meds_notify_v1</code><br/>
+                <code>fht_streak_days_&lt;memberId&gt;</code><br/>
+                <em>sessionStorage:</em> <code>pehlecure_last_sw_reload</code>, onboarding dismiss key
+              </td>
+              <td>Stores active Bearer JWT, desktop sidebar collapsed/expanded pin state, OLED dark mode / elder text size / Hindi-English preferences, daily habit &amp; dose checkoffs, SOS contact cache, <code>pehleAI</code> waitlist opt-in, session-only onboarding dismissal, and 10s SW reload cooldown.</td>
+              <td><code>src/services/apiClient.ts</code><br/><code>src/components/DesktopSidebar.tsx</code><br/><code>src/context/PreferencesContext.tsx</code><br/><code>src/components/OnboardingModal.tsx</code><br/><code>src/pages/PehleAI.tsx</code><br/><code>src/utils/pwaUpdater.ts</code></td>
+            </tr>
+            <tr>
+              <td><strong>5. Workbox Static Shell Cache</strong><br/><span class="badge b-slate">Cache Storage</span></td>
+              <td>Workbox precache managed by <code>sw.js</code></td>
+              <td>Precaches compiled JS, CSS, HTML, PNG, SVG, WebP, WOFF2 assets (up to 10 MB/file). Strictly excludes <code>/api/*</code> and <code>/.well-known/*</code> (<code>NetworkOnly</code>).</td>
+              <td><code>vite.config.ts</code><br/><code>src/utils/pwaUpdater.ts</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>4.1 End-to-End Encrypted Report Storage Pipeline (Supabase S3 + Future Cloudflare R2)</h3>
+        <div class="flow-card">
+          <div class="flow-chain">Browser Pick/Camera → fileCompressor.ts (Canvas 1600px WebP 0.75 + EXIF strip | pdf-lib Flate) → POST /api/reports (Multer RAM 10MB) → Magic-Byte Header Check → Quota Check (50MB) → Brotli Q6 (honesty check) → AES-256-GCM [12B IV][16B AuthTag][Ciphertext] → Supabase S3 Private Bucket (families/&lt;famId&gt;/files/&lt;repId&gt;.enc + encrypted manifest.json)</div>
+          <p style="margin-bottom:4px;font-size:11.5px;">
+            <strong>Cryptographic Design:</strong> <code>getEncryptionKey()</code> derives a 32-byte key via <code>SHA-256(REPORT_ENCRYPTION_KEY)</code>. Every file write generates a fresh cryptographically random 12-byte IV via <code>crypto.randomBytes(12)</code> and appends the 16-byte GCM authentication tag so any tampering or wrong key throws immediately on decrypt.
+          </p>
+          <p style="margin-bottom:0;font-size:11.5px;">
+            <strong>Preserved Future Scope (Cloudflare R2):</strong> <code>server/config/r2Storage.js</code>, <code>server/controllers/reportController.js</code>, and <code>server/.env.example</code> retain commented <code>// === [FUTURE SCOPE: CLOUDFLARE R2 START/END] ===</code> blocks (10 GB free tier, $0 egress, 500 MB/family quota). Because both Supabase Storage and Cloudflare R2 speak S3 with identical key layout and AES-256-GCM framing, migrating later requires zero re-encryption (keep the same <code>REPORT_ENCRYPTION_KEY</code>).
+          </p>
+        </div>
+
+        <h3>4.2 Strict Privacy Wipe Sequence (Manual Logout or HTTP 401/403)</h3>
+        <div class="callout callout-orange">
+          Triggered inside <code>AuthContext.tsx → clearAllSessionData()</code> on manual <strong>Log Out</strong> or whenever background session sync (<code>GET /api/auth/me</code>) returns <strong>HTTP 401 or 403</strong>:
+          <ol style="margin-top:6px;margin-bottom:0;">
+            <li><strong>Revoke JWT:</strong> <code>api.logoutUser()</code> deletes <code>hn_jwt_token_v5</code> from <code>localStorage</code>.</li>
+            <li><strong>Purge Boot Cache:</strong> <code>clearBootCache()</code> removes <code>pehlecure_boot_cache_v1</code> (zero cached members/vitals/meds left behind).</li>
+            <li><strong>Reset Navigation Stack:</strong> <code>clearAllBackHandlers()</code> clears open mobile modal back handlers.</li>
+            <li><strong>Zero-Trace Offline Vault Wipe:</strong> <code>clearAllOfflineReports()</code> clears both <code>manifests</code> and <code>files</code> object stores inside IndexedDB <code>pehlecure_reports_vault_v1</code> so private PDFs/scans cannot remain on shared family devices.</li>
+            <li><strong>Clear React State:</strong> Resets <code>user</code>, <code>family</code>, and <code>members</code> to empty/null and redirects to <code>/#/welcome</code>. (Additionally, <code>clearBootCache()</code> runs before every <code>login</code>, <code>registerManager</code>, <code>joinFamily</code>, and <code>switchDemo</code> to eliminate Demo-to-Real cache bleed.)</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 5: REAL END-TO-END WORKING FLOWS                         -->
+      <!-- ================================================================ -->
+      <section id="sec5" class="section page-break">
+        <div class="section-header">
+          <span class="sec-num">SECTION 05</span>
+          <h2>Real End-to-End Working Flows (How Data Actually Moves)</h2>
+        </div>
+
+        <!-- FLOW 1 -->
+        <div class="flow-card">
+          <div class="flow-title">
+            <strong>Flow 1 — Authentication, Family Invite, Password Reset OTP &amp; Role Isolation</strong>
+            <span class="badge b-live">Live Backend + MongoDB + Resend</span>
+          </div>
+          <div class="flow-chain">RegisterManager / JoinFamily / Login / ForgotPassword → src/api/client.ts → authRoutes.js (express-validator + rateLimit) → authController.js → bcryptjs / JWT (30d) / MongoDB / Resend Email API → AuthContext.tsx (bootCache SWR)</div>
+          <ul style="font-size:11.5px;margin-bottom:0;">
+            <li><strong>Register Manager:</strong> <code>POST /api/auth/register-manager</code> creates a <code>Family</code> with a 6-character hex <code>inviteCode</code>, hashes password with <code>bcryptjs</code> (cost 10), creates <code>User(role: 'manager')</code> + linked <code>Member(relation: 'Self / Manager', hasLogin: true)</code> with zero default health metrics, and returns a 30-day JWT.</li>
+            <li><strong>Join Family:</strong> <code>POST /api/auth/join</code> validates name, email, password, 6-char invite code, gender, ISO DOB, and relation via <code>express-validator</code>, looks up <code>Family</code> by code, and creates <code>User(role: 'member')</code> + linked <code>Member</code>.</li>
+            <li><strong>Password Reset OTP:</strong> <code>POST /api/auth/forgot-password</code> (rate-limited 5 req/15m) generates a cryptographically random 6-digit OTP via <code>crypto.randomInt(100000, 1000000)</code>, stores SHA-256 hash with 10-min expiry &amp; 45s resend cooldown, sends branded HTML email via <strong>Resend HTTP API</strong> (<code>server/utils/emailService.js</code>), verifies with <code>crypto.timingSafeEqual</code> (max 5 attempts) at <code>/verify-reset-otp</code>, and updates password at <code>/reset-password</code> followed by a security alert email.</li>
+            <li><strong>Role Isolation:</strong> Authenticated users are blocked from returning to public auth screens via <code>PublicOnlyRoute</code>. On the backend, <code>protect</code> verifies JWT and attaches <code>req.user</code>; <code>managerOnly</code> restricts billing, invite code regeneration, member addition/deletion, and member login creation; <code>checkMemberAccess(req.user, memberId)</code> verifies same <code>familyId</code> and allows access strictly if <code>role === 'manager'</code> OR <code>user.memberId === member._id</code>. No-Login Elders (<code>hasLogin: false</code>) are managed exclusively by the Family Manager.</li>
+          </ul>
+        </div>
+
+        <!-- FLOW 2 -->
+        <div class="flow-card">
+          <div class="flow-title">
+            <strong>Flow 2 — Vitals Logging (BP / Sugar / Weight / Pulse + Optional Remarks)</strong>
+            <span class="badge b-live">Live Backend + MongoDB + Deterministic Rules</span>
+          </div>
+          <div class="flow-chain">AddReading.tsx / AddSheet.tsx (+ VoiceInput.tsx Web Speech API) → POST /api/readings → protect → readingController.addReading → checkMemberAccess → Paywall Check (5 free) → healthRules.js → Reading.create + Auto Alert.create → Home.tsx / History.tsx</div>
+          <ul style="font-size:11.5px;margin-bottom:0;">
+            <li><strong>Input &amp; Optional Remarks:</strong> Users enter vitals via large elder-friendly inputs or hands-free browser Web Speech API (<code>VoiceInput.tsx</code> + <code>speechParser.ts</code>) and may attach an optional remark (<code>note</code> / <code>remark</code>, sanitized &amp; capped at 150 chars).</li>
+            <li><strong>Paywall Enforcement:</strong> Backend loads <code>Family</code>; if <code>premiumUntil &lt;= now</code> (or null) and <code>Reading.countDocuments({ familyId }) &gt;= 5</code> (<code>FREE_READINGS</code> in <code>server/config/plans.js</code>), returns <strong>HTTP 402</strong> (<code>code: 'PAYWALL'</code>) with live offer pricing, opening <code>PaywallSheet.tsx</code>.</li>
+            <li><strong>Deterministic Clinical Classification:</strong> <code>server/utils/healthRules.js</code> evaluates BP (Red &ge;140/90 or &gt;180/120; Yellow 120–139 / 80–89 or &lt;90/60; Green otherwise), Sugar by context (<code>fasting</code>, <code>after_meal</code>, <code>random</code>; Red &lt;70 or high threshold), Weight (Green), and Pulse (Green 50–100, Amber otherwise).</li>
+            <li><strong>Automatic Family Alerts:</strong> Any reading classified <code>red</code> or <code>amber</code> automatically inserts a document into <code>Alert</code>, surfacing immediately in the Family Manager's alert bell.</li>
+          </ul>
+        </div>
+
+        <!-- FLOW 3 -->
+        <div class="flow-card">
+          <div class="flow-title">
+            <strong>Flow 3 — Reports &amp; Records Upload / Download / Delete (Zero-MongoDB Vault)</strong>
+            <span class="badge b-teal">Live Supabase S3 + IndexedDB Offline</span>
+          </div>
+          <div class="flow-chain">UploadReportModal.tsx → compressReportFile() → reportsApi.uploadReport() → POST /api/reports (protect + 20/15m limiter + Multer RAM 10MB) → reportController.uploadReport (Magic Bytes + checkMemberAccess + 50MB Quota) → r2Storage.putEncryptedFile() + writeFamilyManifest() → saveReportFileOffline()</div>
+          <ul style="font-size:11.5px;margin-bottom:0;">
+            <li><strong>Upload:</strong> Client compresses photos to &le;1600px WebP/JPEG (stripping EXIF/GPS) or repacks PDFs with <code>pdf-lib</code>. Server validates actual file header magic bytes (<code>%PDF-</code>, JPEG <code>FFD8FF</code>, PNG, WebP <code>RIFF..WEBP</code> — rejecting SVG/HTML/JS immediately), runs Brotli Q6 + AES-256-GCM encryption, uploads <code>.enc</code> blob to Supabase S3, updates encrypted <code>manifest.json</code>, and caches the local viewable blob in IndexedDB for instant offline viewing.</li>
+            <li><strong>View / Download:</strong> <code>ReportViewerModal</code> checks IndexedDB first (0ms offline open); if absent, fetches <code>GET /api/reports/:id/file</code> (with <code>Cache-Control: private, no-store</code> and <code>X-Content-Type-Options: nosniff</code>), decrypts server-side from Supabase S3, streams bytes, and caches into IndexedDB (150 MB LRU).</li>
+            <li><strong>Delete:</strong> <code>DELETE /api/reports/:id</code> verifies <code>checkMemberAccess</code>, removes the S3 <code>.enc</code> object, rewrites encrypted <code>manifest.json</code>, and deletes the local IndexedDB copy. Real users always start with an empty vault (<code>0 Saved Files</code>); zero sample fallback data is injected.</li>
+          </ul>
+        </div>
+
+        <!-- FLOW 4 -->
+        <div class="flow-card">
+          <div class="flow-title">
+            <strong>Flow 4 — Razorpay Billing &amp; Family PRO Subscription Lifecycle</strong>
+            <span class="badge b-orange">Live Razorpay Orders + HMAC Verify + Webhook</span>
+          </div>
+          <div class="flow-chain">ProSidebar / PaywallSheet → services/payments.ts → POST /api/payments/create-order (managerOnly) → Razorpay Orders API + Payment(created) → Razorpay Checkout JS (UPI prioritized) → POST /api/payments/verify &amp; POST /api/payments/webhook → Family.premiumUntil += 6 months</div>
+          <ul style="font-size:11.5px;margin-bottom:0;">
+            <li><strong>Server-Controlled Pricing:</strong> <code>server/config/plans.js</code> defines <code>FREE_READINGS = 5</code>, <code>PLAN_MONTHS = 6</code>, <code>OFFER_PAISE = 11100</code> (₹111 for 6 months active until <code>OFFER_ENDS_AT</code>), and <code>REGULAR_PAISE = 59900</code> (₹599/month).</li>
+            <li><strong>Order &amp; Checkout:</strong> Only a Family Manager (<code>managerOnly</code>) can call <code>POST /api/payments/create-order</code>, which creates an INR Razorpay order, records a <code>Payment</code> row (<code>status: 'created'</code>), and returns <code>orderId</code> + public <code>keyId</code> to launch Razorpay Checkout (configured with UPI prioritized).</li>
+            <li><strong>Dual Idempotent Activation:</strong> Both client callback <code>POST /api/payments/verify</code> (HMAC-SHA256 over <code>orderId|paymentId</code> with <code>RAZORPAY_KEY_SECRET</code>) and server-to-server <code>POST /api/payments/webhook</code> (raw body HMAC-SHA256 with <code>RAZORPAY_WEBHOOK_SECRET</code> for <code>payment.captured</code> / <code>order.paid</code>) invoke atomic <code>activate()</code> using <code>findOneAndUpdate({ orderId, status: { $ne: 'paid' } })</code> so double-crediting is impossible and <code>family.premiumUntil</code> extends cleanly by 6 months.</li>
+          </ul>
+        </div>
+
+        <!-- FLOW 5 -->
+        <div class="flow-card">
+          <div class="flow-title">
+            <strong>Flow 5 — AI Nutrition Coaching &amp; Weekly Summary Privacy Boundary</strong>
+            <span class="badge b-teal">Live Gemini API (Food Guide) + Client Rules (Insights)</span>
+          </div>
+          <div class="flow-chain">FoodGuide.tsx → POST /api/ai/food-insight (protect) → aiController.getFoodInsight (Strict Anonymized Allowlist + 10m Cache) → @google/genai (gemini-4-hydrogen) | Deterministic Bilingual Fallback</div>
+          <ul style="font-size:11.5px;margin-bottom:0;">
+            <li><strong>Strict PII-Free AI Boundary (<code>server/controllers/aiController.js</code>):</strong> <code>POST /api/ai/food-insight</code> verifies member ownership, then extracts <strong>ONLY allowlisted non-PII numeric/enum metrics</strong> (<code>bpStatus</code>, <code>bpAvg</code>, <code>sugarStatus</code>, <code>sugarAvg</code>, <code>bmiCategory</code>, <code>trendDirection</code>, <code>language</code>). Names, emails, DOBs, member IDs, and personal reading remarks are <strong>never</strong> accepted or forwarded to Google Gemini.</li>
+            <li><strong>Gemini + Caching + Resilience:</strong> Checks a 10-minute in-memory cache keyed by the anonymized vitals signature; on miss, calls <code>gemini-4-hydrogen</code> using server-side <code>GEMINI_API_KEY</code> (prompt-locked to 2 calm Indian home-meal sentences, max 42 words, zero diagnosis/dosage changes). If <code>GEMINI_API_KEY</code> is absent or the API errors, falls back seamlessly to a deterministic English/Hindi meal guidance engine.</li>
+            <li><strong>Real Audit Note on Weekly Summary (<code>src/pages/Insights.tsx</code>):</strong> The 7-day "Weekly AI Health Summary" card currently runs <strong>100% locally on the client</strong> inside <code>src/services/apiClient.ts → getWeeklySummary()</code> (deterministic evaluation of 7-day Red/Amber counts in English &amp; Hindi, transmitting zero data to any LLM). There is no <code>POST /api/ai/summary</code> route in <code>server/routes/aiRoutes.js</code>.</li>
+          </ul>
+        </div>
+
+        <!-- FLOW 6 -->
+        <div class="flow-card">
+          <div class="flow-title">
+            <strong>Flow 6 — Client-Side Clinical Exports &amp; Static Offline Knowledge Bases</strong>
+            <span class="badge b-slate">100% Local Browser Processing</span>
+          </div>
+          <div class="flow-chain">ShareDoctorReport.tsx / ShareableReportCard.tsx / MedicinesSavings.tsx / FoodGuide.tsx → jsPDF + html-to-image + Fuse.js + Static TS Datasets (Zero Extra Backend Load)</div>
+          <ul style="font-size:11.5px;margin-bottom:0;">
+            <li><strong>A4 Clinical Vitals PDF:</strong> <code>ShareDoctorReport.tsx</code> + <code>vitalsReportHelpers.ts</code> render a printable clinical sheet with 7/30/90-day BP/Sugar/Weight averages, Asian BMI, charts, active medicines, and reading remarks, exported via <code>jspdf</code> + <code>html-to-image</code> as <code>&lt;member_name&gt;_pehleCURE-vitalsReport.pdf</code>.</li>
+            <li><strong>4:5 Shareable Report Card PNG:</strong> <code>ShareableReportCard.tsx</code> + <code>shareReportCard.ts</code> generate a WhatsApp-ready PNG card with 1-tap download/share.</li>
+            <li><strong>Prescription PDF &amp; GDPR JSON Export:</strong> <code>ExportPrescriptionModal.tsx</code> generates clean Rx sheets locally; <code>Settings → Export My Health Data</code> calls <code>GET /api/auth/export-data</code> to download a full sanitized JSON archive.</li>
+            <li><strong>Local Offline Datasets:</strong> <code>src/data/indianMedicines.ts</code> (132,021 lines searched locally via <code>fuse.js</code> in <code>medicineService.ts</code>), <code>src/data/medicineDatabase.ts</code> (1,068 lines — salt compositions &amp; Jan Aushadhi savings), and <code>src/data/foodData.ts</code> (1,339 lines — Indian dishes, swaps &amp; plate engine via <code>foodRecommendationEngine.ts</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 6: COMPLETE REST API ENDPOINT REFERENCE                  -->
+      <!-- ================================================================ -->
+      <section id="sec6" class="section page-break">
+        <div class="section-header">
+          <span class="sec-num">SECTION 06</span>
+          <h2>Complete REST API Endpoint Reference (<code>server/routes/*.js</code>)</h2>
+        </div>
+
+        <p>
+          All API routes below are mounted under <code>/api</code> in <code>server/server.js</code> behind a global API rate limiter (<strong>300 requests / 15 min</strong> per IP), <code>helmet</code>, and origin-restricted <code>cors</code>. Every verified route across all 9 routers plus health &amp; webhook endpoints is listed below:
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width:9%;">Method</th>
+              <th style="width:31%;">Full Endpoint Path</th>
+              <th style="width:22%;">Middleware / Access Guard</th>
+              <th style="width:38%;">Controller Action &amp; DB / Storage Touched</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- System -->
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/health</code></td><td>Public (global rate limit)</td><td>Inline handler → returns <code>{ ok: true }</code> liveness probe.</td></tr>
+            <!-- Auth -->
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/register-manager</code></td><td>Public</td><td><code>authController.registerManager</code> → creates <code>Family</code>, <code>User(manager)</code>, <code>Member</code>; returns 30d JWT.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/join</code></td><td>Public + <code>joinValidation</code></td><td><code>authController.joinFamily</code> → joins <code>Family</code> by invite code; creates <code>User(member)</code> + <code>Member</code>.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/login</code></td><td>Public</td><td><code>authController.login</code> → verifies <code>bcryptjs</code> password on <code>User</code>; returns 30d JWT.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/google-login</code></td><td>Public</td><td><code>authController.googleLogin</code> → links <code>googleId</code> on existing <code>User</code> by email; returns JWT.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/auth/me</code></td><td><code>protect</code></td><td><code>authController.me</code> → returns sanitized <code>req.user</code> profile &amp; preferences.</td></tr>
+            <tr><td><span class="method m-put">PUT</span></td><td><code>/api/auth/preferences</code></td><td><code>protect</code></td><td><code>authController.updatePreferences</code> → validates &amp; saves units, reminders, voice/alert prefs on <code>User</code>.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/auth/export-data</code></td><td><code>protect</code></td><td><code>authController.exportData</code> → reads <code>Family</code>, <code>Member</code>, <code>Reading</code>, <code>Medicine</code>, <code>Appointment</code>; returns JSON download.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/auth/account</code></td><td><code>protect</code> + 5/15m limiter + <code>confirmation==='DELETE'</code></td><td><code>authController.deleteAccount</code> → verifies password; cascades delete across whole family (manager) or own member records (member).</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/forgot-password</code></td><td>Public + 5/15m limiter + email check</td><td><code>authController.forgotPassword</code> → saves hashed 6-digit OTP on <code>User</code> (10m TTL, 45s cooldown) &amp; calls Resend API.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/verify-reset-otp</code></td><td>Public + 5/15m limiter + OTP regex</td><td><code>authController.verifyResetOtp</code> → timing-safe SHA-256 OTP check on <code>User</code> (max 5 attempts).</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/reset-password</code></td><td>Public + 5/15m limiter + 8-char pw</td><td><code>authController.resetPassword</code> → verifies OTP, re-hashes <code>passwordHash</code>, clears OTP, sends Resend security email.</td></tr>
+            <!-- Family -->
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/family</code></td><td><code>protect</code></td><td><code>familyController.getFamily</code> → fetches caller's <code>Family</code> document.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/family/tree-overview</code></td><td><code>protect</code></td><td><code>familyController.getTreeOverview</code> → privacy-safe family tree aggregation (<code>Family</code>, <code>Member</code>, <code>User</code>, latest <code>Reading</code> status only).</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/family/regenerate-code</code></td><td><code>protect</code>, <code>managerOnly</code></td><td><code>familyController.regenerateCode</code> → generates new 6-char hex <code>inviteCode</code> on <code>Family</code>.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/family/members</code></td><td><code>protect</code></td><td><code>familyController.getMembers</code> → lists all <code>Member</code> profiles in <code>req.user.familyId</code>.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/family/members</code></td><td><code>protect</code>, <code>managerOnly</code></td><td><code>familyController.addMember</code> → sanitizes optional fields &amp; creates no-login <code>Member</code> (no default health metrics).</td></tr>
+            <tr><td><span class="method m-put">PUT</span></td><td><code>/api/family/members/:id</code></td><td><code>protect</code> + <code>checkMemberAccess</code></td><td><code>familyController.updateMember</code> → updates profile (DOB, height, emergencyContact, conditions) on <code>Member</code>.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/family/members/:id</code></td><td><code>protect</code>, <code>managerOnly</code> + <code>checkMemberAccess</code></td><td><code>familyController.deleteMember</code> → deletes <code>Member</code> and cascades delete on their <code>Reading</code>, <code>Medicine</code>, <code>Appointment</code>.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/family/members/:id/create-login</code></td><td><code>protect</code>, <code>managerOnly</code></td><td><code>familyController.createMemberLogin</code> → creates linked <code>User(member)</code> &amp; sets <code>Member.hasLogin = true</code>.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/family/members/:id/reset-password</code></td><td><code>protect</code>, <code>managerOnly</code></td><td><code>familyController.resetPassword</code> → manager overrides <code>User.passwordHash</code> for a family member.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/family/alerts</code></td><td><code>protect</code></td><td><code>familyController.getAlerts</code> → lists family <code>Alert</code>s newest-first.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/family/alerts/:id</code></td><td><code>protect</code></td><td><code>familyController.dismissAlert</code> → removes an <code>Alert</code> document by ID.</td></tr>
+            <!-- Readings -->
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/readings</code></td><td><code>protect</code> + <code>checkMemberAccess</code></td><td><code>readingController.addReading</code> → checks 5-reading paywall, classifies via <code>healthRules.js</code>, saves <code>Reading</code> + optional <code>note</code>, creates <code>Alert</code> if Red/Amber.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/readings</code></td><td><code>protect</code> + <code>checkMemberAccess</code></td><td><code>readingController.listReadings</code> → queries <code>Reading</code> by <code>memberId</code>, optional <code>type</code>, and <code>days</code> window (def 30).</td></tr>
+            <tr><td><span class="method m-put">PUT</span></td><td><code>/api/readings/:id</code></td><td><code>protect</code> + <code>checkMemberAccess</code></td><td><code>readingController.updateReading</code> → edits values/remarks &amp; recalculates status via <code>healthRules.js</code> on <code>Reading</code>.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/readings/:id</code></td><td><code>protect</code> + <code>checkMemberAccess</code></td><td><code>readingController.deleteReading</code> → deletes a <code>Reading</code> document.</td></tr>
+            <!-- Medicines -->
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/medicines</code></td><td><code>protect</code></td><td><code>medicineController.getMedicines</code> → queries <code>Medicine</code> by <code>familyId</code> (+ optional <code>memberId</code>).</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/medicines</code></td><td><code>protect</code></td><td><code>medicineController.addMedicine</code> → creates a <code>Medicine</code> schedule in <code>req.user.familyId</code>.</td></tr>
+            <tr><td><span class="method m-put">PUT</span></td><td><code>/api/medicines/:id</code></td><td><code>protect</code></td><td><code>medicineController.updateMedicine</code> → updates a <code>Medicine</code> document.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/medicines/:id</code></td><td><code>protect</code></td><td><code>medicineController.deleteMedicine</code> → deletes a <code>Medicine</code> document.</td></tr>
+            <tr><td><span class="method m-patch">PATCH</span></td><td><code>/api/medicines/:id/toggle</code></td><td><code>protect</code></td><td><code>medicineController.toggleTaken</code> → flips <code>Medicine.takenToday</code> boolean.</td></tr>
+            <!-- Appointments -->
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/appointments</code></td><td><code>protect</code> + role scope</td><td><code>appointmentController.getAppointments</code> → lists <code>Appointment</code>s (member sees own; manager sees family/filtered).</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/appointments</code></td><td><code>protect</code> + role scope</td><td><code>appointmentController.addAppointment</code> → validates member &amp; creates <code>Appointment</code> with generated <code>meetingRoomCode</code>.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/appointments/:id</code></td><td><code>protect</code> + role scope</td><td><code>appointmentController.deleteAppointment</code> → deletes scoped <code>Appointment</code>.</td></tr>
+            <!-- Consult -->
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/consult/webhooks/doctor-events</code></td><td>HMAC-SHA256 (<code>x-pehlecure-signature</code>)</td><td><code>consultController.handleDoctorAppWebhook</code> → updates <code>Doctor</code> availability or <code>Consultation</code> status / digital Rx pushback.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/consult/doctors</code></td><td><code>protect</code></td><td><code>consultController.getDoctors</code> → 4-tier federated doctor lookup + <code>ConsultWaitlist</code> status.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/consult/doctors/:id</code></td><td><code>protect</code></td><td><code>consultController.getDoctorById</code> → resolves single doctor profile via <code>consultProvider.js</code>.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/consult/early-access</code></td><td><code>protect</code></td><td><code>consultController.joinEarlyAccess</code> → idempotently saves user into <code>ConsultWaitlist</code>.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/consult/bookings</code></td><td><code>protect</code> + role scope</td><td><code>consultController.getBookings</code> → lists scoped <code>Consultation</code> bookings.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/consult/bookings</code></td><td><code>protect</code> + role scope</td><td><code>consultController.createBooking</code> → creates linked <code>Appointment</code> + <code>Consultation</code> &amp; notifies external Doctor App if configured.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/consult/bookings/:id</code></td><td><code>protect</code> + role scope</td><td><code>consultController.cancelBooking</code> → marks <code>Consultation</code> cancelled &amp; deletes linked <code>Appointment</code>.</td></tr>
+            <!-- AI -->
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/ai/food-insight</code></td><td><code>protect</code> + member ownership check</td><td><code>aiController.getFoodInsight</code> → anonymized vitals allowlist → 10m cache → Gemini <code>gemini-4-hydrogen</code> / deterministic fallback.</td></tr>
+            <!-- Payments -->
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/payments/status</code></td><td><code>protect</code></td><td><code>paymentController.status</code> → reads <code>Family.premiumUntil</code>, <code>Reading</code> count, latest paid <code>Payment</code>, live pricing.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/payments/create-order</code></td><td><code>protect</code>, <code>managerOnly</code></td><td><code>paymentController.createOrder</code> → creates Razorpay INR order + saves <code>Payment(created)</code>.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/payments/verify</code></td><td><code>protect</code></td><td><code>paymentController.verify</code> → verifies HMAC-SHA256 signature &amp; extends <code>Family.premiumUntil</code> (+6 months).</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/payments/webhook</code></td><td><code>express.raw()</code> + Razorpay HMAC</td><td><code>paymentController.webhook</code> (mounted directly in <code>server.js</code>) → handles <code>payment.captured</code> / <code>order.paid</code> idempotently.</td></tr>
+            <!-- Reports -->
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/reports</code></td><td><code>protect</code> + role scope</td><td><code>reportController.listReports</code> → reads &amp; decrypts Supabase S3 <code>manifest.json</code>, returns role-scoped reports + vault stats.</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/reports</code></td><td><code>protect</code> + 20/15m limiter + Multer RAM 10MB + <code>checkMemberAccess</code></td><td><code>reportController.uploadReport</code> → magic-byte check, 50 MB quota check, Brotli + AES-256-GCM upload to Supabase S3 + manifest update.</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/reports/:id/file</code></td><td><code>protect</code> + <code>checkMemberAccess</code></td><td><code>reportController.streamReportFile</code> → decrypts &amp; decompresses blob from Supabase S3; streams with <code>no-store</code> &amp; <code>nosniff</code>.</td></tr>
+            <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/reports/:id</code></td><td><code>protect</code> + <code>checkMemberAccess</code></td><td><code>reportController.deleteReport</code> → deletes S3 <code>.enc</code> object &amp; updates encrypted <code>manifest.json</code>.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 7: SECURITY, PRIVACY & MOBILE/PWA NATIVE ENGINEERING     -->
+      <!-- ================================================================ -->
+      <section id="sec7" class="section page-break">
+        <div class="section-header">
+          <span class="sec-num">SECTION 07</span>
+          <h2>Security, Privacy &amp; Mobile/PWA Native Engineering</h2>
+        </div>
+
+        <div class="card-grid">
+          <div class="card">
+            <h4>7.1 Backend Security &amp; Access Controls</h4>
+            <ul style="font-size:11.5px;margin-bottom:0;">
+              <li><strong>Credential Security:</strong> Passwords hashed via <code>bcryptjs</code> (10 salt rounds). Stateless JWT signed with <code>JWT_SECRET</code> (30-day expiry). Password reset OTPs are SHA-256 hashed with <code>select: false</code>, 10-min TTL, 45s cooldown, max 5 tries, and compared with <code>crypto.timingSafeEqual</code>.</li>
+              <li><strong>Role-Based Access Control (RBAC):</strong> Three-tier guard stack: <code>protect</code> (JWT validation), <code>managerOnly</code> (family administration &amp; billing), and <code>checkMemberAccess</code> (cross-family isolation + strict self-only enforcement for non-manager members).</li>
+              <li><strong>HTTP &amp; Abuse Protection:</strong> <code>helmet({ contentSecurityPolicy: false })</code>, strict CORS origin allowlist (<code>CLIENT_URL</code> + local dev ports), global API rate limit (300/15m), strict auth/delete limiter (5/15m), upload limiter (20/15m), and <code>express-validator</code> payload validation.</li>
+              <li><strong>Medical File Hardening:</strong> In-memory Multer uploads (zero disk temp files), binary magic-byte header verification (blocking SVG/HTML/JS XSS uploads), path-segment regex sanitization (<code>sanitizeKeySegment</code>), AES-256-GCM authenticated encryption, sanitized <code>Content-Disposition</code> filenames, <code>Cache-Control: private, no-store</code>, and <code>X-Content-Type-Options: nosniff</code>.</li>
+              <li><strong>SSRF Protection:</strong> <code>consultProvider.js → isSafeExternalApiUrl()</code> blocks private RFC-1918, loopback, and cloud metadata IPs (<code>169.254.169.254</code>) before calling external Doctor App URLs.</li>
+            </ul>
+          </div>
+
+          <div class="card card-teal">
+            <h4>7.2 Mobile &amp; PWA Native Engineering (Frontend)</h4>
+            <ul style="font-size:11.5px;margin-bottom:0;">
+              <li><strong>Smart Back-Button Guard (<code>src/hooks/useNativeBackGuard.ts</code>):</strong>
+                <ol style="margin-top:3px;margin-bottom:4px;">
+                  <li>Dismisses open modals/drawers first via <code>backNavigation.ts</code> stack without leaving the route.</li>
+                  <li>Blocks logged-in users from backing into Login/Welcome screens.</li>
+                  <li>Routes secondary screens (<code>/reports</code>, <code>/medicines</code>, <code>/settings</code>, <code>/pehle-ai</code>, etc.) back to <code>/more</code> (or <code>/</code>), and primary tabs back to Summary (<code>/</code>).</li>
+                  <li>On Summary (<code>/#/</code>) in Standalone PWA/TWA: requires a double-back within 2,000 ms (toast: <em>"Press Back again to exit pehleCURE"</em>); in regular browsers anchors cleanly on Summary.</li>
+                </ol>
+              </li>
+              <li><strong>Pull-to-Refresh Lock (<code>src/index.css</code>):</strong> Applies <code>overscroll-behavior-y: none</code> on mobile/PWA scroll shells while preserving full smooth vertical scrolling on desktop viewports (&ge;1024px).</li>
+              <li><strong>Smart Zoom Lock (<code>src/utils/pwaNativeGuards.ts</code>):</strong> Disables accidental app-wide pinch-zoom and 300ms double-tap zoom on mobile (&lt;1024px) while explicitly exempting inputs and any container marked <code>[data-allow-zoom="true"]</code> (used by <code>ReportViewerModal</code> so users can zoom into lab reports and prescriptions).</li>
+              <li><strong>React Portal SOS Modal (<code>src/components/EmergencyButton.tsx</code>):</strong> Renders via <code>createPortal(..., document.body)</code> so the Emergency SOS dialer sheet always floats cleanly above sidebars, headers, and bottom navigation bars.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 8: ENVIRONMENT VARIABLES MATRIX & PRODUCTION STATUS      -->
+      <!-- ================================================================ -->
+      <section id="sec8" class="section page-break">
+        <div class="section-header">
+          <span class="sec-num">SECTION 08</span>
+          <h2>Environment Variables Matrix &amp; Production Status Summary</h2>
+        </div>
+
+        <p style="font-size:11.5px;">
+          <em>Security Compliance Notice:</em> This matrix lists environment variable <strong>names, locations, and engineering purposes only</strong>. No secret values, credentials, keys, or connection strings are included anywhere in this document.
+        </p>
+
+        <h3>8.1 Complete Environment Variables Matrix</h3>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:27%;">Environment Variable</th>
+              <th style="width:22%;">Where Used</th>
+              <th style="width:39%;">Purpose</th>
+              <th style="width:12%;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>PORT</code></td><td><code>server/server.js</code></td><td>HTTP listening port (defaults to <code>5000</code> on Render).</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>MONGO_URI</code></td><td><code>server/config/db.js</code></td><td>MongoDB Atlas connection URI for all 11 Mongoose collections.</td><td><span class="badge b-red">Required</span></td></tr>
+            <tr><td><code>JWT_SECRET</code></td><td><code>authController.js</code>, <code>auth.js</code>, <code>r2Storage.js</code></td><td>Signing secret for 30-day auth JWTs (also fallback seed if encryption key unset).</td><td><span class="badge b-red">Required</span></td></tr>
+            <tr><td><code>CLIENT_URL</code></td><td><code>server/server.js</code></td><td>Primary production origin added to Express CORS allowlist.</td><td><span class="badge b-red">Required</span></td></tr>
+            <tr><td><code>GOOGLE_CLIENT_ID</code></td><td>Auth / Google Sign-In config</td><td>Google OAuth client identifier for Google login matching.</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>SUPABASE_S3_ENDPOINT</code></td><td><code>server/config/r2Storage.js</code></td><td>Supabase Storage S3-compatible endpoint URL.</td><td><span class="badge b-teal">Vault Req.</span></td></tr>
+            <tr><td><code>SUPABASE_S3_REGION</code></td><td><code>server/config/r2Storage.js</code></td><td>Supabase project region (default <code>ap-south-1</code>).</td><td><span class="badge b-teal">Vault Req.</span></td></tr>
+            <tr><td><code>SUPABASE_S3_ACCESS_KEY_ID</code></td><td><code>server/config/r2Storage.js</code></td><td>Supabase S3 access key ID for private bucket operations.</td><td><span class="badge b-teal">Vault Req.</span></td></tr>
+            <tr><td><code>SUPABASE_S3_SECRET_ACCESS_KEY</code></td><td><code>server/config/r2Storage.js</code></td><td>Supabase S3 secret key for S3 signing.</td><td><span class="badge b-teal">Vault Req.</span></td></tr>
+            <tr><td><code>SUPABASE_BUCKET_NAME</code></td><td><code>server/config/r2Storage.js</code></td><td>Private bucket name (default <code>pehlecure-reports</code>, Public OFF).</td><td><span class="badge b-teal">Vault Req.</span></td></tr>
+            <tr><td><code>REPORT_ENCRYPTION_KEY</code></td><td><code>server/config/r2Storage.js</code></td><td>32+ char secret hashed via SHA-256 for AES-256-GCM encryption at rest.</td><td><span class="badge b-teal">Vault Req.</span></td></tr>
+            <tr><td><code>REPORTS_FAMILY_QUOTA_MB</code></td><td><code>server/controllers/reportController.js</code></td><td>Per-family soft vault storage cap in MB (default <code>50</code> MB).</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>RAZORPAY_KEY_ID</code></td><td><code>server/controllers/paymentController.js</code></td><td>Razorpay API key ID (also returned to Checkout JS).</td><td><span class="badge b-orange">Billing Req.</span></td></tr>
+            <tr><td><code>RAZORPAY_KEY_SECRET</code></td><td><code>server/controllers/paymentController.js</code></td><td>Razorpay secret for order creation &amp; HMAC-SHA256 payment verification.</td><td><span class="badge b-orange">Billing Req.</span></td></tr>
+            <tr><td><code>RAZORPAY_WEBHOOK_SECRET</code></td><td><code>server/controllers/paymentController.js</code></td><td>HMAC-SHA256 secret verifying Razorpay server-to-server webhooks.</td><td><span class="badge b-orange">Billing Req.</span></td></tr>
+            <tr><td><code>OFFER_ENDS_AT</code></td><td><code>server/config/plans.js</code></td><td>ISO timestamp controlling ₹111/6mo promo expiry (def <code>2026-12-31T23:59:59+05:30</code>).</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>GEMINI_API_KEY</code></td><td><code>server/controllers/aiController.js</code></td><td>Google Gemini API key for anonymized food-guide coaching (falls back cleanly if unset).</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>RESEND_API_KEY</code></td><td><code>server/utils/emailService.js</code></td><td>Resend HTTP API key for password-reset OTP &amp; password-changed emails.</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>EMAIL_FROM</code></td><td><code>server/utils/emailService.js</code></td><td>Verified sender address (default <code>pehleCURE &lt;onboarding@resend.dev&gt;</code>).</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>DOCTOR_APP_API_URL</code> / <code>DOCTOR_APP_SERVICE_KEY</code> / <code>DOCTOR_WEBHOOK_SECRET</code> / <code>DOCTOR_DB_URI</code></td><td><code>server/services/consultProvider.js</code>, <code>consultController.js</code></td><td>Optional federation credentials for connecting a separate Doctor App microservice, secondary Doctor MongoDB, or signed inbound webhooks.</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>VITE_API_URL</code></td><td><code>src/api/*</code>, <code>src/services/*</code></td><td>Frontend API base override (defaults to same-origin <code>/api</code> on Render).</td><td><span class="badge b-slate">Optional</span></td></tr>
+            <tr><td><code>R2_ACCOUNT_ID</code>, <code>R2_ACCESS_KEY_ID</code>, <code>R2_SECRET_ACCESS_KEY</code>, <code>R2_BUCKET_NAME</code></td><td>Commented blocks in <code>r2Storage.js</code> &amp; <code>.env.example</code></td><td>Reserved for future Cloudflare R2 migration (10 GB free tier, $0 egress).</td><td><span class="badge b-amber">Future Scope</span></td></tr>
+          </tbody>
+        </table>
+
+        <h3>8.2 Honest Current System Status Table</h3>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:24%;">Feature / Subsystem</th>
+              <th style="width:24%;">Production Status Category</th>
+              <th style="width:52%;">Exact Verified Implementation Reality</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Auth, Family, Vitals, Meds, Alerts, Appointments, Settings, OTP Reset</strong></td>
+              <td><span class="badge b-live">Live Backend + DB</span></td>
+              <td>Fully wired to MongoDB Atlas via Express/Mongoose (<code>server/</code>) with RBAC, 5-reading paywall, Resend OTP emails, GDPR JSON export, and cascading deletion.</td>
+            </tr>
+            <tr>
+              <td><strong>Reports &amp; Records Vault</strong></td>
+              <td><span class="badge b-teal">Live Cloud Encrypted Vault (Supabase S3)</span></td>
+              <td>Client Canvas/pdf-lib compression + server magic-byte check + Brotli + AES-256-GCM stored in private Supabase Storage S3 bucket + 150 MB IndexedDB offline cache. Zero MongoDB writes; clean empty state for new real users.</td>
+            </tr>
+            <tr>
+              <td><strong>Family PRO Subscription</strong></td>
+              <td><span class="badge b-live">Live Backend + DB</span></td>
+              <td>Razorpay Orders, UPI-prioritized Checkout, HMAC-SHA256 verification, raw-body webhook, and <code>Family.premiumUntil</code> activation.</td>
+            </tr>
+            <tr>
+              <td><strong>Food Guide AI Coaching</strong></td>
+              <td><span class="badge b-live">Live Backend + Gemini API</span></td>
+              <td><code>POST /api/ai/food-insight</code> invokes Gemini <code>gemini-4-hydrogen</code> with strictly anonymized vitals + 10-min cache + deterministic English/Hindi fallback.</td>
+            </tr>
+            <tr>
+              <td><strong>Medicine Search, Food Guide Catalog, Weekly Insights, Clinical Exports</strong></td>
+              <td><span class="badge b-slate">Static Client Dataset (Local JS/TS)</span></td>
+              <td><code>indianMedicines.ts</code> (132k lines + Fuse.js), <code>medicineDatabase.ts</code>, <code>foodData.ts</code>, client-side deterministic 7-day summary (<code>apiClient.ts</code>), A4 PDF (<code>jspdf</code>), and 4:5 PNG card (<code>html-to-image</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>Voice Vitals Entry</strong></td>
+              <td><span class="badge b-slate">Browser Native API</span></td>
+              <td>Runs locally in browser via <code>window.SpeechRecognition</code> / <code>webkitSpeechRecognition</code> + <code>speechParser.ts</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Doctor Consultation Module</strong></td>
+              <td><span class="badge b-live">Live Backend + Waitlist</span> / <span class="badge b-amber">Federated Ready</span></td>
+              <td>Full MongoDB models (<code>Doctor</code>, <code>Consultation</code>, <code>ConsultWaitlist</code>), booking API, and signed webhook are live; real users see Early Access Waitlist when 0 verified doctors are populated.</td>
+            </tr>
+            <tr>
+              <td><strong>Demo Family (Sharma Household)</strong></td>
+              <td><span class="badge b-amber">Demo Mode Only (Isolated)</span></td>
+              <td>Sample members (<code>m1–m4</code>), sample readings/meds, and sandbox test doctors (<code>rakesh@sharma.in</code>) are strictly isolated from real JWT accounts and purged from <code>bootCache</code>.</td>
+            </tr>
+            <tr>
+              <td><strong><code>pehleAI</code> Innovation Lab</strong></td>
+              <td><span class="badge b-orange">Coming Soon UI</span></td>
+              <td>Dedicated <code>/#/pehle-ai</code> preview screen showcasing upcoming AI features with local waitlist opt-in (<code>pehlecure_ai_waitlist_&lt;uid&gt;</code>); no live LLM endpoint yet.</td>
+            </tr>
+            <tr>
+              <td><strong>Cloudflare R2 Object Storage</strong></td>
+              <td><span class="badge b-amber">Commented Future Scope</span></td>
+              <td>Drop-in S3 swap hooks preserved in <code>server/config/r2Storage.js</code>, <code>reportController.js</code>, and <code>futurescope_with_cloudflare.md</code> for seamless 10 GB / $0 egress scaling.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <footer class="footer-note">
+          <span>pehleCURE — System Architecture &amp; Real Working Model Report</span>
+          <span>Audited directly from source repository · Zero secrets exposed · Print-ready A4</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

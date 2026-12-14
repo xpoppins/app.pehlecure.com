@@ -14,7 +14,13 @@ import { AddSheet } from '../components/AddSheet';
 import { ExportPrescriptionModal } from '../components/ExportPrescriptionModal';
 import { FamilyStrip } from '../components/FamilyStrip';
 import { HomeVitalsGraph } from '../components/HomeVitalsGraph';
-import { OnboardingModal } from '../components/OnboardingModal';
+import {
+  clearProfilePromptDismissals,
+  isDemoUser,
+  isMemberProfileIncomplete,
+  isProfilePromptDismissedThisSession,
+  OnboardingModal,
+} from '../components/OnboardingModal';
 import { ProSidebar } from '../components/ProSidebar';
 import { ScoreRing, StreakMetrics } from '../components/ScoreRing';
 import { ShareDoctorReport } from '../components/ShareDoctorReport';
@@ -72,15 +78,21 @@ export const Home: React.FC = () => {
 
   const [activeMemberId, setActiveMemberId] = useState<string>(() => {
     if (!isManager && user?.memberId) return user.memberId;
-    return bootSnapshot?.selectedMemberId || user?.memberId || members[0]?.id || 'm2';
+    return bootSnapshot?.selectedMemberId || user?.memberId || members[0]?.id || '';
   });
 
-  // Ensure normal members stay strictly locked to their own memberId
+  // Ensure normal members stay strictly locked to their own memberId and activeMemberId stays valid
   useEffect(() => {
-    if (!isManager && user?.memberId && activeMemberId !== user.memberId) {
-      setActiveMemberId(user.memberId);
+    if (!isManager && user?.memberId) {
+      if (activeMemberId !== user.memberId) {
+        setActiveMemberId(user.memberId);
+      }
+      return;
     }
-  }, [isManager, user?.memberId, activeMemberId]);
+    if (members.length > 0 && (!activeMemberId || !members.some((m) => m.id === activeMemberId))) {
+      setActiveMemberId(user?.memberId || members[0].id);
+    }
+  }, [isManager, user?.memberId, members, activeMemberId]);
 
   const [readings, setReadings] = useState<Reading[]>(
     () => bootSnapshot?.latestVitalsByMember?.[activeMemberId] || []
@@ -136,11 +148,29 @@ export const Home: React.FC = () => {
     setPremiumStatus(data);
   };
 
+  const selfMember = useMemo(
+    () => (user?.memberId ? members.find((m) => m.id === user.memberId) || null : null),
+    [members, user?.memberId]
+  );
+
   useEffect(() => {
-    if (user && !user.onboardingCompleted && !localStorage.getItem('hn_onboarding_shown')) {
-      setShowOnboarding(true);
-      localStorage.setItem('hn_onboarding_shown', 'true');
+    if (!user) {
+      clearProfilePromptDismissals();
+      setShowOnboarding(false);
+      return;
     }
+
+    const shouldPromptProfile =
+      !isDemoUser(user) &&
+      !user.onboardingCompleted &&
+      Boolean(selfMember) &&
+      isMemberProfileIncomplete(selfMember) &&
+      !isProfilePromptDismissedThisSession(user.id);
+
+    setShowOnboarding(shouldPromptProfile);
+  }, [user, selfMember]);
+
+  useEffect(() => {
     getPaymentStatus().then(handleUpdatePaymentStatus).catch(() => {});
   }, [user]);
 
@@ -170,6 +200,11 @@ export const Home: React.FC = () => {
 
   const loadData = useCallback(async () => {
     const scopedMemberId = !isManager ? user?.memberId || activeMemberId : activeMemberId;
+    if (!scopedMemberId) {
+      setReadings([]);
+      setMedicines([]);
+      return;
+    }
     // Instantly show cached vitals/meds when switching members before network settles
     const cached = readBootCache(api.getToken());
     if (cached?.latestVitalsByMember?.[scopedMemberId]) {
@@ -258,7 +293,12 @@ export const Home: React.FC = () => {
   const latestSugar = readings.find((r) => r.type === 'sugar');
   const latestWeight = readings.find((r) => r.type === 'weight');
 
-  const hasBmiInput = !!(latestWeight?.weightKg && currentMember?.heightCm);
+  const hasBmiInput = Boolean(
+    typeof latestWeight?.weightKg === 'number' &&
+      latestWeight.weightKg > 0 &&
+      typeof currentMember?.heightCm === 'number' &&
+      currentMember.heightCm > 0
+  );
   const bmiData = hasBmiInput
     ? bmiInfo(latestWeight!.weightKg!, currentMember!.heightCm!)
     : null;
@@ -694,7 +734,13 @@ export const Home: React.FC = () => {
             unit="kg"
             status={latestWeight?.status || 'green'}
             statusText={latestWeight ? (language === 'hi' ? 'स्थिर' : 'Stable') : undefined}
-            timeAgo={formatTimeAgo(latestWeight?.takenAt)}
+            timeAgo={
+              latestWeight?.takenAt
+                ? formatTimeAgo(latestWeight.takenAt)
+                : language === 'hi'
+                ? 'कोई वजन रीडिंग नहीं'
+                : 'No weight readings yet'
+            }
             sparklineData={weightSparkline}
             onClick={() => navigate('/track?tab=weight')}
             onRecordClick={() => setIsAddSheetOpen(true)}
@@ -707,13 +753,17 @@ export const Home: React.FC = () => {
             value={bmiData ? `${bmiData.bmi}` : '—'}
             unit="kg/m²"
             status={bmiData?.status || 'green'}
-            statusText={bmiData ? (language === 'hi' ? 'सामान्य' : 'Normal') : undefined}
+            statusText={bmiData ? bmiData.statusWord : undefined}
             timeAgo={
-              currentMember?.heightCm
+              bmiData && currentMember?.heightCm
                 ? `Height: ${currentMember.heightCm} cm`
+                : currentMember?.heightCm && currentMember.heightCm > 0
+                ? language === 'hi'
+                  ? 'वजन रीडिंग दर्ज करें'
+                  : 'Log weight to calculate'
                 : language === 'hi'
-                ? 'कद दर्ज करें'
-                : 'Add height'
+                ? 'ऊंचाई और वजन जोड़ें'
+                : 'Add height & weight'
             }
             sparklineData={bmiSparkline}
             onClick={() => navigate('/me')}
@@ -797,6 +847,7 @@ export const Home: React.FC = () => {
 
       <OnboardingModal
         isOpen={showOnboarding}
+        member={selfMember}
         onComplete={() => setShowOnboarding(false)}
       />
     </div>

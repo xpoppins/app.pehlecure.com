@@ -35,6 +35,7 @@ import {
   getCachedReportIds,
   getManifestOffline,
   getReportFileOffline,
+  purgeSampleReportsOffline,
   saveManifestOffline,
   saveReportFileOffline,
 } from '../utils/reportsOfflineDb';
@@ -78,6 +79,43 @@ export interface ListReportsResult {
   stats: VaultStats;
   source: 'cloud' | 'offline' | 'local_vault';
   storageNotice?: string;
+  syncError?: boolean;
+}
+
+const SAMPLE_TITLES = new Set([
+  'complete blood count & hba1c',
+  'hypertension follow-up rx',
+  'lipid profile & thyroid panel',
+]);
+
+const SAMPLE_LABS = new Set([
+  'dr. lal pathlabs',
+  'dr. anjali mehta',
+  'thyrocare diagnostics',
+]);
+
+/**
+ * Identifies seeded sample/mock report records so they are automatically purged
+ * from IndexedDB/local caches for real authenticated users.
+ * Real cloud reports (`rep_...`) are never falsely flagged.
+ */
+export function isSampleOrMockReport(report: Partial<ReportRecord> | null | undefined): boolean {
+  if (!report) return false;
+  if (report.isSample === true) return true;
+
+  const id = String(report.id || '').trim();
+  if (/^(sample|mock|demo)[_-]/i.test(id)) return true;
+
+  // Guard against legacy cached sample entries that lack a real cloud report ID
+  if (!id.startsWith('rep_')) {
+    const title = String(report.title || '').trim().toLowerCase();
+    const lab = String(report.labOrDoctor || '').trim().toLowerCase();
+    if (SAMPLE_TITLES.has(title) && (!lab || SAMPLE_LABS.has(lab))) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -372,9 +410,9 @@ function buildInitialSampleReports(
 }
 
 /**
- * Fetches reports from Cloudflare R2 backend when online, with seamless
- * fallback to IndexedDB Offline Vault (when offline) or Local Device Vault
- * (when R2 credentials are not configured yet on the server).
+ * Fetches reports from the encrypted cloud vault when online, with clean offline
+ * reading from IndexedDB. For real authenticated users (`!isDemoMode`), sample
+ * reports are NEVER injected and any previously cached mock entries are purged.
  */
 export async function listReports(params: {
   scopeKey: string;
@@ -382,12 +420,37 @@ export async function listReports(params: {
   members: Member[];
   isManager: boolean;
   ownMemberId?: string;
+  isDemoMode?: boolean;
 }): Promise<ListReportsResult> {
-  const { scopeKey, familyId, members, isManager, ownMemberId } = params;
+  const { scopeKey, familyId, members, isManager, ownMemberId, isDemoMode = false } = params;
+
+  // Always purge any previously cached sample/mock entries for real users
+  if (!isDemoMode) {
+    await purgeSampleReportsOffline<ReportRecord, VaultStats>(
+      scopeKey,
+      isSampleOrMockReport,
+      computeLocalVaultStats
+    );
+  }
+
+  const readCleanCachedReports = async (): Promise<{
+    reports: ReportRecord[];
+    stats: VaultStats;
+  } | null> => {
+    const cached = await getManifestOffline<ReportRecord, VaultStats>(scopeKey);
+    if (!cached) return null;
+    const rawReports = Array.isArray(cached.reports) ? cached.reports : [];
+    const reports = isDemoMode ? rawReports : rawReports.filter((r) => !isSampleOrMockReport(r));
+    const stats =
+      !isDemoMode && reports.length !== rawReports.length
+        ? computeLocalVaultStats(reports)
+        : cached.stats || computeLocalVaultStats(reports);
+    return { reports, stats };
+  };
 
   // Step 1: If browser is definitely offline, serve straight from IndexedDB
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    const cached = await getManifestOffline<ReportRecord, VaultStats>(scopeKey);
+    const cached = await readCleanCachedReports();
     const reports = cached?.reports || [];
     return {
       reports,
@@ -406,66 +469,82 @@ export async function listReports(params: {
 
     if (res.ok) {
       const data = await res.json();
-      const reports: ReportRecord[] = Array.isArray(data.reports) ? data.reports : [];
-      const stats: VaultStats = data.stats || computeLocalVaultStats(reports);
+      const incoming: ReportRecord[] = Array.isArray(data.reports) ? data.reports : [];
+      const reports = isDemoMode ? incoming : incoming.filter((r) => !isSampleOrMockReport(r));
+      const stats: VaultStats =
+        reports.length === incoming.length && data.stats
+          ? data.stats
+          : computeLocalVaultStats(reports);
       // Persist latest cloud manifest in IndexedDB for instant offline access
       await saveManifestOffline(scopeKey, reports, stats);
-      return { reports, stats, source: 'cloud' };
+      return { reports, stats, source: 'cloud', syncError: false };
     }
 
-    // R2 not yet configured (503) or local preview server without R2 route (404)
+    // Cloud storage not configured (503) or local preview without `/api/reports` (404)
     if (res.status === 503 || res.status === 404) {
-      const cached = await getManifestOffline<ReportRecord, VaultStats>(scopeKey);
-      if (cached && cached.reports) {
+      const cached = await readCleanCachedReports();
+
+      // Strictly gate sample seeding behind Demo Mode ONLY — never for real users
+      if (isDemoMode) {
+        if (cached && cached.reports.length > 0) {
+          return {
+            reports: cached.reports,
+            stats: cached.stats,
+            source: 'local_vault',
+          };
+        }
+
+        const samples = buildInitialSampleReports(familyId, members, isManager, ownMemberId);
+        const sampleStats = computeLocalVaultStats(samples);
+        await saveManifestOffline(scopeKey, samples, sampleStats);
+
+        for (const sample of samples) {
+          const blob = await generateSampleDocumentBlob(sample);
+          await saveReportFileOffline({
+            reportId: sample.id,
+            scopeKey,
+            mimeType: sample.mimeType,
+            title: sample.title,
+            ext: sample.ext,
+            blob,
+          });
+        }
+
         return {
-          reports: cached.reports,
-          stats: cached.stats || computeLocalVaultStats(cached.reports),
+          reports: samples,
+          stats: sampleStats,
           source: 'local_vault',
-          storageNotice:
-            'Running in Private On-Device Vault mode. Configure Supabase Storage S3 env keys on your server to enable multi-device cloud sync.',
         };
       }
 
-      // First visit in local preview: seed 3 crisp sample reports & cache their files offline
-      const samples = buildInitialSampleReports(familyId, members, isManager, ownMemberId);
-      const sampleStats = computeLocalVaultStats(samples);
-      await saveManifestOffline(scopeKey, samples, sampleStats);
-
-      // Generate viewable Blobs for the sample reports so they open & download offline immediately
-      for (const sample of samples) {
-        const blob = await generateSampleDocumentBlob(sample);
-        await saveReportFileOffline({
-          reportId: sample.id,
-          scopeKey,
-          mimeType: sample.mimeType,
-          title: sample.title,
-          ext: sample.ext,
-          blob,
-        });
-      }
-
+      // Real user: return ONLY real locally-saved items (`[]` if none) + surface calm retry banner
+      const realReports = cached?.reports || [];
       return {
-        reports: samples,
-        stats: sampleStats,
+        reports: realReports,
+        stats: computeLocalVaultStats(realReports),
         source: 'local_vault',
-        storageNotice:
-          'Running in Private On-Device Vault mode. Configure Supabase Storage S3 env keys on your server to enable multi-device cloud sync.',
+        syncError: true,
       };
     }
 
-    // Other server errors -> fall back gracefully to cached offline data if available
-    const errPayload = await res.json().catch(() => ({}));
-    throw new Error(errPayload.message || 'Failed to load reports.');
-  } catch (err) {
-    const cached = await getManifestOffline<ReportRecord, VaultStats>(scopeKey);
-    if (cached) {
-      return {
-        reports: cached.reports || [],
-        stats: cached.stats || computeLocalVaultStats(cached.reports || []),
-        source: 'offline',
-      };
-    }
-    throw err;
+    // Other server errors -> keep real cached user items only (`[]` if none) and flag retry
+    const cached = await readCleanCachedReports();
+    const realReports = cached?.reports || [];
+    return {
+      reports: realReports,
+      stats: computeLocalVaultStats(realReports),
+      source: 'offline',
+      syncError: true,
+    };
+  } catch {
+    const cached = await readCleanCachedReports();
+    const realReports = cached?.reports || [];
+    return {
+      reports: realReports,
+      stats: computeLocalVaultStats(realReports),
+      source: 'offline',
+      syncError: true,
+    };
   }
 }
 
@@ -605,7 +684,9 @@ export async function uploadReport(params: {
   const existing = await getManifestOffline<ReportRecord, VaultStats>(scopeKey);
   const updatedReports = [
     report,
-    ...(existing?.reports || []).filter((r) => r.id !== report.id),
+    ...(existing?.reports || []).filter(
+      (r) => r.id !== report.id && !isSampleOrMockReport(r)
+    ),
   ];
   await saveManifestOffline(scopeKey, updatedReports, stats);
 

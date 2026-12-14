@@ -57,7 +57,7 @@ export const ManageFamily: React.FC = () => {
 
   const [newName, setNewName] = useState('');
   const [newRelation, setNewRelation] = useState('');
-  const [newGender, setNewGender] = useState<'male' | 'female' | 'other'>('male');
+  const [newGender, setNewGender] = useState<'male' | 'female' | 'other' | ''>('');
   const [newDob, setNewDob] = useState('');
   const [newHeight, setNewHeight] = useState('');
   const [newConditions, setNewConditions] = useState<string[]>([]);
@@ -193,12 +193,13 @@ export const ManageFamily: React.FC = () => {
     setAddingMember(true);
     setFormError('');
     try {
+      const parsedHeight = newHeight.trim() ? parseInt(newHeight.trim(), 10) : NaN;
       await api.addMember({
         name: newName.trim(),
         relation: newRelation.trim() || 'Family Member',
-        gender: newGender,
-        dob: newDob || undefined,
-        heightCm: newHeight ? parseInt(newHeight, 10) : undefined,
+        gender: newGender || undefined,
+        dob: newDob.trim() || undefined,
+        heightCm: Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : undefined,
         conditions: newConditions,
         notes: '',
       });
@@ -206,6 +207,7 @@ export const ManageFamily: React.FC = () => {
       setShowAddModal(false);
       setNewName('');
       setNewRelation('');
+      setNewGender('');
       setNewDob('');
       setNewHeight('');
       setNewConditions([]);
@@ -718,7 +720,7 @@ export const ManageFamily: React.FC = () => {
                     <button
                       key={g.value}
                       type="button"
-                      onClick={() => setNewGender(g.value)}
+                      onClick={() => setNewGender((prev) => (prev === g.value ? '' : g.value))}
                       className={`h-10 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                         newGender === g.value
                           ? 'bg-[#0D9488] text-white border-[#0D9488]'

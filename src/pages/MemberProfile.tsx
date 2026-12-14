@@ -19,7 +19,7 @@ import { TopHeader } from '../components/TopHeader';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import * as api from '../services/apiClient';
-import { Appointment, Medicine } from '../types';
+import { Appointment, Medicine, Reading } from '../types';
 import { bmiInfo } from '../utils/healthRules';
 
 export const MemberProfile: React.FC = () => {
@@ -34,6 +34,7 @@ export const MemberProfile: React.FC = () => {
     members[0];
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [weightReadings, setWeightReadings] = useState<Reading[]>([]);
   const [showAddApp, setShowAddApp] = useState(false);
   const [showAddMedModal, setShowAddMedModal] = useState(false);
   const [showExportRxModal, setShowExportRxModal] = useState(false);
@@ -49,29 +50,76 @@ export const MemberProfile: React.FC = () => {
 
   const loadMeds = () => {
     if (member) {
-      api.getMedicines(member.id).then(setMedicines).catch(() => {});
+      api.getMedicines(member.id).then((list) => setMedicines(Array.isArray(list) ? list : [])).catch(() => {});
     }
   };
 
   useEffect(() => {
-    if (member) {
-      api.getAppointments(member.id).then(setAppointments);
-      loadMeds();
-      if (member.emergencyContact) {
-        setEcName(member.emergencyContact.name);
-        setEcPhone(member.emergencyContact.phone);
-      }
+    if (!member) {
+      setAppointments([]);
+      setMedicines([]);
+      setWeightReadings([]);
+      setEcName('');
+      setEcPhone('');
+      return;
     }
+
+    let cancelled = false;
+    setAppointments([]);
+    setMedicines([]);
+    setWeightReadings([]);
+    setEcName(member.emergencyContact?.name || '');
+    setEcPhone(member.emergencyContact?.phone || '');
+
+    api
+      .getAppointments(member.id)
+      .then((list) => {
+        if (!cancelled) setAppointments(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
+
+    api
+      .getMedicines(member.id)
+      .then((list) => {
+        if (!cancelled) setMedicines(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
+
+    api
+      .getReadings({ memberId: member.id, type: 'weight' })
+      .then((list) => {
+        if (!cancelled) setWeightReadings(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [member]);
 
-  const bmiData = bmiInfo(73.5, member?.heightCm || 168);
+  const latestWeight = weightReadings
+    .filter((r) => r.type === 'weight' && typeof r.weightKg === 'number' && r.weightKg > 0)
+    .sort((a, b) => new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime())[0];
+
+  const hasValidHeight = typeof member?.heightCm === 'number' && member.heightCm > 0;
+  const bmiData =
+    latestWeight?.weightKg && hasValidHeight
+      ? bmiInfo(latestWeight.weightKg, member!.heightCm!)
+      : null;
+
+  const formattedDob = member?.dob ? String(member.dob).slice(0, 10) : '';
+  const profileSubtitleParts = [
+    member?.relation || null,
+    formattedDob ? `Born ${formattedDob}` : null,
+    hasValidHeight ? `Height: ${member!.heightCm} cm` : null,
+  ].filter(Boolean);
 
   const handleSaveContact = async () => {
     if (!member) return;
     await api.updateMember(member.id, {
       emergencyContact: {
-        name: ecName,
-        phone: ecPhone,
+        name: ecName.trim(),
+        phone: ecPhone.trim(),
         relation: 'Primary Emergency Contact',
       },
     });
@@ -82,9 +130,9 @@ export const MemberProfile: React.FC = () => {
 
   const handleAddAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!docName.trim() || !appDate) return;
+    if (!member || !docName.trim() || !appDate) return;
     await api.addAppointment({
-      familyId: 'f1',
+      familyId: member.familyId || user?.familyId || '',
       memberId: member.id,
       doctorName: docName.trim(),
       specialty: docSpec.trim() || 'General Physician',
@@ -138,41 +186,60 @@ export const MemberProfile: React.FC = () => {
                   {member?.hasLogin ? 'Login Active' : 'No Phone'}
                 </span>
               </div>
-              <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] mt-0.5 tabular-nums">
-                {member?.relation} • Born {member?.dob || '1958'} • Height: {member?.heightCm || 168} cm
-              </p>
+              {profileSubtitleParts.length > 0 && (
+                <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] mt-0.5 tabular-nums">
+                  {profileSubtitleParts.join(' • ')}
+                </p>
+              )}
             </div>
           </div>
 
-          {bmiData && (
-            <div className="mt-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#141414] border border-slate-900/[0.07] dark:border-[#222224] flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
-                  Asian BMI Index
-                </p>
+          <div className="mt-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#141414] border border-slate-900/[0.07] dark:border-[#222224] flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Asian BMI Index
+              </p>
+              {bmiData ? (
                 <p className="text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tabular-nums mt-0.5">
                   {bmiData.bmi}{' '}
                   <span className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">kg/m²</span>
                 </p>
-              </div>
-              <StatusChip status={bmiData.status} label={bmiData.statusWord} />
+              ) : (
+                <>
+                  <p className="text-2xl font-extrabold text-[#0E1B2C] dark:text-[#F8FAFC] font-heading tabular-nums mt-0.5">
+                    —
+                  </p>
+                  <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] mt-1">
+                    {language === 'hi'
+                      ? 'एशियन बीएमआई की गणना के लिए अपनी ऊंचाई जोड़ें और वजन रीडिंग दर्ज करें'
+                      : 'Add your height and log a weight reading to calculate Asian BMI'}
+                  </p>
+                </>
+              )}
             </div>
-          )}
+            {bmiData && <StatusChip status={bmiData.status} label={bmiData.statusWord} />}
+          </div>
 
           <div className="mt-4 pt-3.5 border-t border-slate-900/[0.07] dark:border-[#222224]">
             <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA] mb-2">
               Health Conditions
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {member?.conditions?.map((c) => (
-                <span
-                  key={c}
-                  className="px-3 py-1 rounded-full bg-[#FFF3ED] dark:bg-[#FF6B2B]/15 text-[#EA580C] dark:text-[#FB923C] text-xs font-semibold"
-                >
-                  {c}
-                </span>
-              ))}
-            </div>
+            {member?.conditions && member.conditions.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {member.conditions.map((c) => (
+                  <span
+                    key={c}
+                    className="px-3 py-1 rounded-full bg-[#FFF3ED] dark:bg-[#FF6B2B]/15 text-[#EA580C] dark:text-[#FB923C] text-xs font-semibold"
+                  >
+                    {c}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">
+                {language === 'hi' ? 'कोई स्वास्थ्य स्थिति दर्ज नहीं है' : 'No conditions added yet'}
+              </p>
+            )}
           </div>
         </div>
 
@@ -207,7 +274,8 @@ export const MemberProfile: React.FC = () => {
                 type="text"
                 value={ecName}
                 onChange={(e) => setEcName(e.target.value)}
-                className="w-full h-11 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] px-3.5 text-sm font-medium focus:border-[#0D9488]"
+                placeholder="e.g. Son, Daughter, or Family Doctor"
+                className="w-full h-11 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] dark:placeholder:text-[#52525B] px-3.5 text-sm font-medium focus:border-[#0D9488]"
               />
             </div>
             <div>
@@ -218,7 +286,8 @@ export const MemberProfile: React.FC = () => {
                 type="tel"
                 value={ecPhone}
                 onChange={(e) => setEcPhone(e.target.value)}
-                className="w-full h-11 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] px-3.5 text-sm font-mono tabular-nums focus:border-[#0D9488]"
+                placeholder="e.g. +91 98765 43210"
+                className="w-full h-11 rounded-xl border border-slate-900/[0.12] dark:border-[#2C2C2E] bg-[#F8FAFC] dark:bg-[#141414] text-[#0E1B2C] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] dark:placeholder:text-[#52525B] px-3.5 text-sm font-mono tabular-nums focus:border-[#0D9488]"
               />
             </div>
           </div>
@@ -283,14 +352,14 @@ export const MemberProfile: React.FC = () => {
               <div className="text-center py-6 border border-dashed border-slate-900/[0.1] dark:border-[#2C2C2E] rounded-2xl">
                 <Pill className="w-7 h-7 text-[#94A3B8] mx-auto mb-1.5" />
                 <p className="text-xs font-medium text-[#64748B] dark:text-[#A1A1AA]">
-                  No medications recorded yet.
+                  {language === 'hi' ? 'अभी तक कोई दवाई नहीं जोड़ी गई है' : 'No medicines added yet'}
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowAddMedModal(true)}
                   className="mt-2 text-xs font-semibold text-[#0D9488] dark:text-[#14B8A6] hover:underline cursor-pointer"
                 >
-                  + Add First Medicine Now
+                  + Add Medicine
                 </button>
               </div>
             ) : (
